@@ -9,25 +9,27 @@ let state = {
   soundEnabled: true,
   omcDate: '',
   abcDate: '',
-  activeFilter: 'all',      // 'all' | 'event' | '0' | '1' | '2' | '3' | '4'
+  activeFilter: 'all',
   hideCompleted: false,
-  collapsed: {},            // { [key]: true }
+  collapsed: {},
   tasks: {}
 };
 
 let currentMdText = '';
+let pendingRewardGems = 0;
+let countInterval = null;
 
-// 教科ごとのアイコン
-const CATEGORY_ICONS = {
-  '数学': '📐',
-  '数学オリンピック': '🏅',
-  '情報オリンピック': '💻',
-  '英語': '🔤',
-  '物理': '⚛️',
-  '化学': '🧪',
-  '古文漢文': '📜',
-  'BL4S': '🔬',
-  '数学研究': '📚'
+// 教科アイコン名マッピング（自作SVG）
+const CATEGORY_ICON_MAP = {
+  '数学': 'math',
+  '数学オリンピック': 'mathOly',
+  '情報オリンピック': 'infoOly',
+  '英語': 'english',
+  '物理': 'physics',
+  '化学': 'chemistry',
+  '古文漢文': 'classics',
+  'BL4S': 'bl4s',
+  '数学研究': 'research'
 };
 
 function getTodayStr(offsetDays = 0) {
@@ -46,10 +48,13 @@ function diffDays(dateStr1, dateStr2) {
   return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
 }
 
+/* ==============================
+   Web Audio API サウンドエンジン
+   ============================== */
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
 
-function playSound(type) {
+function playSound(type, pitchShift = 0) {
   if (!state.soundEnabled) return;
   try {
     if (!audioCtx) audioCtx = new AudioCtx();
@@ -64,33 +69,259 @@ function playSound(type) {
       osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.08);
       gain.gain.setValueAtTime(0.18, now);
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.18);
-    } else if (type === 'reward') {
-      const notes = [523.25, 659.25, 783.99, 1046.50];
-      notes.forEach((freq, i) => {
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.18);
+    }
+    else if (type === 'shake') {
+      // 宝箱がガタガタ揺れる音
+      [0.08, 0.24, 0.42].forEach((offset, i) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now + i * 0.09);
-        gain.gain.setValueAtTime(0.2, now + i * 0.09);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.09 + 0.28);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now + i * 0.09);
-        osc.stop(now + i * 0.09 + 0.28);
+        osc.frequency.setValueAtTime(140 + i * 35, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(70, now + offset + 0.07);
+        gain.gain.setValueAtTime(0.22, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + offset + 0.08);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now + offset); osc.stop(now + offset + 0.09);
       });
+    }
+    else if (type === 'open') {
+      // 宝箱開封ファンファーレ
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = i === notes.length - 1 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.065);
+        gain.gain.setValueAtTime(0.2, now + i * 0.065);
+        gain.gain.exponentialRampToValueAtTime(0.008, now + i * 0.065 + 0.38);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.065); osc.stop(now + i * 0.065 + 0.4);
+      });
+    }
+    else if (type === 'tick') {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(920 + pitchShift * 18, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.005, now + 0.04);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.045);
+    }
+    else if (type === 'gemHit') {
+      const freqs = [880, 987.77, 1174.66, 1318.51, 1567.98];
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freqs[pitchShift % freqs.length], now);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.008, now + 0.16);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.17);
     }
   } catch (e) {}
 }
 
+/* ==============================
+   Canvas パーティクル＆飛行Gem
+   ============================== */
+const fxCanvas = document.getElementById('fx-canvas');
+const fxCtx = fxCanvas.getContext('2d');
+let particles = [];
+let flyingGems = [];
+let fxAnimating = false;
+
+function resizeFxCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  fxCanvas.width = window.innerWidth * dpr;
+  fxCanvas.height = window.innerHeight * dpr;
+  fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeFxCanvas);
+resizeFxCanvas();
+
+function drawGemPolygon(ctx, x, y, size, rot, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  const s = size;
+
+  // 外形
+  ctx.beginPath();
+  ctx.moveTo(0, -s);
+  ctx.lineTo(s * 0.85, -s * 0.25);
+  ctx.lineTo(s * 0.52, s * 0.9);
+  ctx.lineTo(-s * 0.52, s * 0.9);
+  ctx.lineTo(-s * 0.85, -s * 0.25);
+  ctx.closePath();
+  ctx.fillStyle = '#1CB0F6';
+  ctx.fill();
+
+  // 上面ハイライト
+  ctx.beginPath();
+  ctx.moveTo(0, -s);
+  ctx.lineTo(s * 0.85, -s * 0.25);
+  ctx.lineTo(0, -s * 0.08);
+  ctx.lineTo(-s * 0.85, -s * 0.25);
+  ctx.closePath();
+  ctx.fillStyle = '#8BE4FF';
+  ctx.fill();
+
+  // 右下シャドウ面
+  ctx.beginPath();
+  ctx.moveTo(s * 0.85, -s * 0.25);
+  ctx.lineTo(s * 0.52, s * 0.9);
+  ctx.lineTo(0, -s * 0.08);
+  ctx.closePath();
+  ctx.fillStyle = '#0F7BB0';
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawStar(ctx, x, y, size, rot, color, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI) / 2;
+    ctx.lineTo(Math.cos(angle) * size, Math.sin(angle) * size);
+    ctx.lineTo(Math.cos(angle + Math.PI / 4) * size * 0.35, Math.sin(angle + Math.PI / 4) * size * 0.35);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function spawnBurst(originX, originY, count = 26, includeGems = true) {
+  const colors = ['#FFC800', '#58CC02', '#1CB0F6', '#FF4B4B', '#CE82FF'];
+  for (let i = 0; i < count; i++) {
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.4;
+    const speed = 4 + Math.random() * 9;
+    const isGem = includeGems && i < 10;
+    particles.push({
+      kind: isGem ? 'gem' : (Math.random() > 0.4 ? 'star' : 'confetti'),
+      x: originX,
+      y: originY,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - (includeGems ? 2 : 0),
+      gravity: 0.28,
+      size: isGem ? (7 + Math.random() * 5) : (5 + Math.random() * 6),
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 0.25,
+      color: colors[i % colors.length],
+      life: 1.0,
+      decay: 0.015 + Math.random() * 0.012
+    });
+  }
+  startFxLoop();
+}
+
+function spawnFlyingGems(startX, startY, targetX, targetY, count, onEachHit, onAllDone) {
+  let completed = 0;
+  for (let i = 0; i < count; i++) {
+    const ctrlX = startX + (Math.random() - 0.5) * 180;
+    const ctrlY = Math.min(startY, targetY) - 60 + Math.random() * 120;
+    flyingGems.push({
+      sx: startX + (Math.random() - 0.5) * 30,
+      sy: startY + (Math.random() - 0.5) * 20,
+      cx: ctrlX,
+      cy: ctrlY,
+      tx: targetX,
+      ty: targetY,
+      t: -i * 0.14, // 時間差で飛び立つ
+      speed: 0.042,
+      size: 11,
+      rot: 0,
+      index: i,
+      onHit: () => {
+        onEachHit(i);
+        completed++;
+        if (completed === count && onAllDone) onAllDone();
+      }
+    });
+  }
+  startFxLoop();
+}
+
+function startFxLoop() {
+  if (fxAnimating) return;
+  fxAnimating = true;
+  requestAnimationFrame(fxLoop);
+}
+
+function fxLoop() {
+  fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+  // 通常パーティクル更新
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += p.gravity;
+    p.vx *= 0.985;
+    p.rot += p.vRot;
+    p.life -= p.decay;
+
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+    if (p.kind === 'gem') {
+      drawGemPolygon(fxCtx, p.x, p.y, p.size, p.rot, p.life);
+    } else if (p.kind === 'star') {
+      drawStar(fxCtx, p.x, p.y, p.size, p.rot, p.color, p.life);
+    } else {
+      fxCtx.save();
+      fxCtx.globalAlpha = p.life;
+      fxCtx.translate(p.x, p.y);
+      fxCtx.rotate(p.rot);
+      fxCtx.fillStyle = p.color;
+      fxCtx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.65);
+      fxCtx.restore();
+    }
+  }
+
+  // 飛行Gem（2次ベジェ曲線でヘッダーへ飛ぶ）
+  for (let i = flyingGems.length - 1; i >= 0; i--) {
+    const g = flyingGems[i];
+    g.t += g.speed;
+    if (g.t < 0) continue;
+
+    if (g.t >= 1) {
+      g.onHit();
+      flyingGems.splice(i, 1);
+      continue;
+    }
+
+    // イージング（加速しながら吸い込まれる）
+    const e = g.t * g.t;
+    const inv = 1 - e;
+    const x = inv * inv * g.sx + 2 * inv * e * g.cx + e * e * g.tx;
+    const y = inv * inv * g.sy + 2 * inv * e * g.cy + e * e * g.ty;
+    g.rot += 0.22;
+    drawGemPolygon(fxCtx, x, y, g.size * (1 - e * 0.25), g.rot, 1);
+  }
+
+  if (particles.length > 0 || flyingGems.length > 0) {
+    requestAnimationFrame(fxLoop);
+  } else {
+    fxAnimating = false;
+  }
+}
+
+/* ==============================
+   状態管理＆アプリ初期化
+   ============================== */
 function loadState() {
   const saved = localStorage.getItem(STATE_KEY);
-  if (saved) {
-    state = { ...state, ...JSON.parse(saved) };
-  }
+  if (saved) state = { ...state, ...JSON.parse(saved) };
   const today = getTodayStr();
   const yesterday = getTodayStr(-1);
   if (state.lastStreakDate && state.lastStreakDate !== today && state.lastStreakDate !== yesterday) {
@@ -103,8 +334,22 @@ function saveState() {
   localStorage.setItem(STATE_KEY, JSON.stringify(state));
 }
 
+function initStaticIcons() {
+  document.getElementById('gem-icon').innerHTML = getIcon('gem', 'md');
+  document.getElementById('schedule-btn-icon').innerHTML = getIcon('calendar', 'sm');
+  document.getElementById('editor-btn-icon').innerHTML = getIcon('edit', 'sm');
+  document.getElementById('reward-gem-hero').innerHTML = getIcon('gem', 'xl');
+  document.getElementById('reward-counter-icon').innerHTML = getIcon('gem');
+  document.getElementById('modal-cal-icon').innerHTML = getIcon('calendar', 'md');
+  document.getElementById('modal-edit-icon').innerHTML = getIcon('edit', 'md');
+  document.getElementById('collapse-all-btn').innerHTML = `${getIcon('folder', 'sm')} <span>すべて開閉</span>`;
+}
+
 async function initApp() {
   loadState();
+  initStaticIcons();
+  updateHeaderStats();
+
   const cachedMd = localStorage.getItem(MD_CACHE_KEY);
   if (cachedMd) {
     currentMdText = cachedMd;
@@ -112,7 +357,6 @@ async function initApp() {
   } else {
     await fetchExternalMd();
   }
-  updateHeaderStats();
 }
 
 async function fetchExternalMd() {
@@ -128,7 +372,6 @@ async function fetchExternalMd() {
   }
 }
 
-// Markdownパース（句点直後の数字やインデント階層にも対応）
 function parseGoalsMd(mdText) {
   const lines = mdText.split('\n');
   let bannerText = '目標に向かって進もう！';
@@ -155,7 +398,6 @@ function parseGoalsMd(mdText) {
       let body = taskMatch[3].trim();
       let priority = isSubtask ? lastParentPriority : 0;
 
-      // 末尾の数字 (0〜4) を抽出（スペースや句点・カッコの直後に対応）
       const pMatch = body.match(/^(.*?)([。．\)\）\s])([0-4])$/);
       if (pMatch) {
         priority = parseInt(pMatch[3], 10);
@@ -163,13 +405,10 @@ function parseGoalsMd(mdText) {
         body = (pMatch[1] + sep).trim();
       }
 
-      if (!isSubtask) {
-        lastParentPriority = priority;
-      }
+      if (!isSubtask) lastParentPriority = priority;
 
-      const id = `${currentCategory}::${body}`;
       parsedTasks.push({
-        id,
+        id: `${currentCategory}::${body}`,
         category: currentCategory,
         text: body,
         priority,
@@ -188,9 +427,7 @@ function isEventToday(task) {
   const upper = task.text.toUpperCase();
 
   if (upper.includes('OMC')) return state.omcDate === todayStr;
-  if (upper.includes('ABC')) {
-    return state.abcDate ? state.abcDate === todayStr : dayOfWeek === 6;
-  }
+  if (upper.includes('ABC')) return state.abcDate ? state.abcDate === todayStr : dayOfWeek === 6;
   return false;
 }
 
@@ -206,21 +443,23 @@ function isTaskDoneNow(task) {
   return false;
 }
 
-function getStatusNote(task) {
+function getStatusNoteHtml(task) {
   const record = state.tasks[task.id] || {};
   const todayStr = getTodayStr();
   if (task.priority === 1 && record.lastDoneDate) {
     const d = diffDays(record.lastDoneDate, todayStr);
-    if (d === 0) return '✅ 今日完了（次は明後日）';
-    if (d === 1) return '☕ 昨日完了（今日はお休み）';
+    if (d === 0) return `${getIcon('checkBadge', 'sm')} <span>今日完了（次は明後日）</span>`;
+    if (d === 1) return `${getIcon('rest', 'sm')} <span>昨日完了（今日はお休み）</span>`;
   }
   if (task.priority === 2 && record.lastDoneDate) {
     const d = diffDays(record.lastDoneDate, todayStr);
-    if (d < 14) return `✅ ${d}日前に完了（あと${14 - d}日）`;
+    if (d < 14) return `${getIcon('checkBadge', 'sm')} <span>${d}日前に完了（あと${14 - d}日）</span>`;
   }
   if (task.priority === 3) {
     const steps = record.steps || 0;
-    return steps > 0 ? `📈 進捗回数: ${steps}回` : '🌱 未着手';
+    return steps > 0
+      ? `${getIcon('chart', 'sm')} <span>進捗回数: ${steps}回</span>`
+      : `${getIcon('sprout', 'sm')} <span>未着手</span>`;
   }
   return '';
 }
@@ -230,20 +469,20 @@ function renderFilterBar(groups) {
   const countRemaining = (arr) => arr.filter(t => !isTaskDoneNow(t)).length;
 
   const tabs = [
-    { key: 'all', label: 'すべて', count: Object.values(groups).flat().filter(t => !isTaskDoneNow(t)).length },
-    ...(groups.event.length > 0 ? [{ key: 'event', label: '⚡ 当日', count: countRemaining(groups.event) }] : []),
-    { key: '0', label: '🔥 Daily', count: countRemaining(groups[0]) },
-    { key: '1', label: '⚡ 隔日', count: countRemaining(groups[1]) },
-    { key: '2', label: '🗓️ 隔週', count: countRemaining(groups[2]) },
-    { key: '3', label: '🏔️ 中長期', count: countRemaining(groups[3]) },
-    { key: '4', label: '🏆 イベント', count: countRemaining(groups[4]) }
+    { key: 'all', icon: '', label: 'すべて', count: Object.values(groups).flat().filter(t => !isTaskDoneNow(t)).length },
+    ...(groups.event.length > 0 ? [{ key: 'event', icon: 'bolt', label: '当日', count: countRemaining(groups.event) }] : []),
+    { key: '0', icon: 'flame', label: 'Daily', count: countRemaining(groups[0]) },
+    { key: '1', icon: 'repeat', label: '隔日', count: countRemaining(groups[1]) },
+    { key: '2', icon: 'week', label: '隔週', count: countRemaining(groups[2]) },
+    { key: '3', icon: 'mountain', label: '中長期', count: countRemaining(groups[3]) },
+    { key: '4', icon: 'trophy', label: 'イベント', count: countRemaining(groups[4]) }
   ];
 
   bar.innerHTML = '';
   tabs.forEach(tab => {
     const btn = document.createElement('button');
     btn.className = 'filter-tab' + (state.activeFilter === tab.key ? ' active' : '');
-    btn.innerHTML = `<span>${tab.label}</span><span class="filter-count">${tab.count}</span>`;
+    btn.innerHTML = `${tab.icon ? getIcon(tab.icon, 'sm') : ''}<span>${tab.label}</span><span class="filter-count">${tab.count}</span>`;
     btn.onclick = () => {
       state.activeFilter = tab.key;
       saveState();
@@ -254,23 +493,19 @@ function renderFilterBar(groups) {
 
   const hideBtn = document.getElementById('hide-done-btn');
   hideBtn.classList.toggle('active', state.hideCompleted);
-  hideBtn.textContent = state.hideCompleted ? '👁️ 完了済みを非表示中' : '👁️ 完了済みを隠す';
+  hideBtn.innerHTML = `${getIcon('eye', 'sm')} <span>${state.hideCompleted ? '完了済みを非表示中' : '完了済みを隠す'}</span>`;
 }
 
 function render() {
   const { bannerText, tasks } = parseGoalsMd(currentMdText);
-  document.getElementById('goal-banner').textContent = `🎯 ${bannerText}`;
+  document.getElementById('goal-banner').innerHTML = `${getIcon('target', 'lg')} <span>${escapeHtml(bannerText)}</span>`;
 
   const groups = { event: [], 0: [], 1: [], 2: [], 3: [], 4: [] };
   tasks.forEach(t => {
-    if (t.priority === 4 && isEventToday(t)) {
-      groups.event.push(t);
-    } else {
-      groups[t.priority].push(t);
-    }
+    if (t.priority === 4 && isEventToday(t)) groups.event.push(t);
+    else groups[t.priority].push(t);
   });
 
-  // Daily進捗バー更新
   const dailyTotal = groups[0].length;
   const dailyDone = groups[0].filter(t => isTaskDoneNow(t)).length;
   const percent = dailyTotal === 0 ? 0 : Math.round((dailyDone / dailyTotal) * 100);
@@ -283,12 +518,12 @@ function render() {
   container.innerHTML = '';
 
   const sectionDefs = [
-    { key: 'event', title: '本日開催！特別ミッション', badge: 'TODAY', cls: 'p-event' },
-    { key: 0, title: 'Daily タスク', badge: '優先度 0', cls: 'p-0' },
-    { key: 1, title: '隔日タスク', badge: '優先度 1', cls: 'p-1' },
-    { key: 2, title: '隔週タスク', badge: '優先度 2', cls: 'p-2' },
-    { key: 3, title: '中長期目標', badge: '優先度 3', cls: 'p-3' },
-    { key: 4, title: '定期イベント（予定日外）', badge: '優先度 4', cls: 'p-4' }
+    { key: 'event', icon: 'bolt', title: '本日開催！特別ミッション', badge: 'TODAY', cls: 'p-event' },
+    { key: 0, icon: 'flame', title: 'Daily タスク', badge: '優先度 0', cls: 'p-0' },
+    { key: 1, icon: 'repeat', title: '隔日タスク', badge: '優先度 1', cls: 'p-1' },
+    { key: 2, icon: 'week', title: '隔週タスク', badge: '優先度 2', cls: 'p-2' },
+    { key: 3, icon: 'mountain', title: '中長期目標', badge: '優先度 3', cls: 'p-3' },
+    { key: 4, icon: 'trophy', title: '定期イベント（予定日外）', badge: '優先度 4', cls: 'p-4' }
   ];
 
   let renderedCount = 0;
@@ -299,10 +534,7 @@ function render() {
     const allInSec = groups[sec.key];
     if (allInSec.length === 0) return;
 
-    const visibleInSec = state.hideCompleted
-      ? allInSec.filter(t => !isTaskDoneNow(t))
-      : allInSec;
-
+    const visibleInSec = state.hideCompleted ? allInSec.filter(t => !isTaskDoneNow(t)) : allInSec;
     if (visibleInSec.length === 0) return;
     renderedCount++;
 
@@ -313,12 +545,12 @@ function render() {
     const secEl = document.createElement('section');
     secEl.className = `priority-section ${sec.cls}` + (isSecCollapsed ? ' collapsed' : '');
 
-    // 第1階層ヘッダー
     const secHeader = document.createElement('div');
     secHeader.className = 'section-header';
     secHeader.innerHTML = `
       <div class="section-title">
         <span class="arrow-icon">▼</span>
+        ${getIcon(sec.icon, 'md')}
         <span>${sec.title}</span>
         <span class="section-badge">${sec.badge}</span>
       </div>
@@ -333,7 +565,6 @@ function render() {
     };
     secEl.appendChild(secHeader);
 
-    // 第2階層：教科ごとにまとめる
     const secBody = document.createElement('div');
     secBody.className = 'section-body';
 
@@ -344,14 +575,13 @@ function render() {
     });
 
     catMap.forEach((catTasks, catName) => {
-      // そのセクション＆教科での全体完了数を計算
       const allCatTasks = allInSec.filter(t => t.category === catName);
       const doneCatCount = allCatTasks.filter(t => isTaskDoneNow(t)).length;
       const isCatAllDone = doneCatCount === allCatTasks.length;
 
       const catKey = `cat::${sec.key}::${catName}`;
       const isCatCollapsed = !!state.collapsed[catKey];
-      const icon = CATEGORY_ICONS[catName] || '📁';
+      const iconName = CATEGORY_ICON_MAP[catName] || 'folder';
 
       const catGroup = document.createElement('div');
       catGroup.className = 'category-group' + (isCatAllDone ? ' all-done' : '') + (isCatCollapsed ? ' collapsed' : '');
@@ -360,7 +590,7 @@ function render() {
       catHeader.className = 'category-header';
       catHeader.innerHTML = `
         <div class="category-name">
-          <span>${icon}</span>
+          ${getIcon(iconName, 'md')}
           <span>${escapeHtml(catName)}</span>
         </div>
         <span class="cat-progress">${isCatAllDone ? '✓ 完了' : `${doneCatCount} / ${allCatTasks.length}`}</span>
@@ -375,7 +605,6 @@ function render() {
       const tasksWrap = document.createElement('div');
       tasksWrap.className = 'category-tasks';
 
-      // 第3階層：タスクカード
       catTasks.forEach(task => {
         const done = isTaskDoneNow(task);
         const card = document.createElement('div');
@@ -387,15 +616,16 @@ function render() {
         const checkBtn = document.createElement('button');
         checkBtn.className = 'check-btn';
         checkBtn.textContent = done ? '✓' : '';
-        checkBtn.onclick = () => onToggleTask(task, sec.key === 'event');
+        checkBtn.onclick = (e) => onToggleTask(task, sec.key === 'event', e);
 
         const body = document.createElement('div');
         body.className = 'task-body';
-        const note = getStatusNote(task);
-        const eventBadge = sec.key === 'event' ? `<span class="event-tag">🔥 本日開催日！</span>` : '';
+        const noteHtml = getStatusNoteHtml(task);
+        const eventBadge = sec.key === 'event'
+          ? `<span class="event-tag">${getIcon('bolt', 'sm')} 本日開催日！</span>` : '';
 
         body.innerHTML = `
-          ${(note || eventBadge) ? `<div class="task-meta">${eventBadge}${note ? `<span class="status-tag">${note}</span>` : ''}</div>` : ''}
+          ${(noteHtml || eventBadge) ? `<div class="task-meta">${eventBadge}${noteHtml ? `<span class="status-tag">${noteHtml}</span>` : ''}</div>` : ''}
           <div class="task-title">${escapeHtml(task.text)}</div>
         `;
 
@@ -422,7 +652,7 @@ function render() {
   });
 
   if (renderedCount === 0) {
-    container.innerHTML = `<div class="empty-msg">🎉 表示中のタスクはすべて完了しています！</div>`;
+    container.innerHTML = `<div class="empty-msg">${getIcon('trophy', 'xl')}<span>表示中のタスクはすべて完了しています！</span></div>`;
   }
 }
 
@@ -440,7 +670,7 @@ function toggleAllCollapse() {
   render();
 }
 
-function onToggleTask(task, isTodayEvent) {
+function onToggleTask(task, isTodayEvent, clickEvent) {
   const todayStr = getTodayStr();
   const record = state.tasks[task.id] || {};
   const wasDone = isTaskDoneNow(task);
@@ -455,19 +685,23 @@ function onToggleTask(task, isTodayEvent) {
   state.tasks[task.id] = record;
   saveState();
 
-  if (!wasDone) playSound('check');
+  if (!wasDone) {
+    playSound('check');
+    if (clickEvent && clickEvent.currentTarget) {
+      const rect = clickEvent.currentTarget.getBoundingClientRect();
+      spawnBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 10, false);
+    }
+  }
   render();
 
   if (!wasDone && isTodayEvent) {
-    giveReward('コンテスト参戦！', `「${task.text}」を達成しました！素晴らしい挑戦です！`, 40);
+    giveReward('コンテスト参戦！', `「${task.text}」を達成！最高の挑戦です！`, 40, 'ruby');
     return;
   }
-
   if (!wasDone && task.priority === 3) {
-    giveReward('中長期目標クリア！', `「${task.text}」をやり遂げました！`, 60);
+    giveReward('中長期目標クリア！', `「${task.text}」をやり遂げました！`, 60, 'sapphire');
     return;
   }
-
   if (!wasDone && task.priority === 0) {
     const { tasks } = parseGoalsMd(currentMdText);
     const dailies = tasks.filter(t => t.priority === 0);
@@ -481,7 +715,7 @@ function onToggleTask(task, isTodayEvent) {
       }
       saveState();
       updateHeaderStats();
-      giveReward('Daily コンプリート！', '今日のDailyタスクを全部やり切りました！連続記録更新！', 50);
+      giveReward('Daily コンプリート！', '今日のDailyタスクを全部やり切りました！連続記録更新！', 50, 'gold');
     }
   }
 }
@@ -494,38 +728,118 @@ function onProgressLongTerm(task) {
   state.tasks[task.id] = record;
   saveState();
   render();
-  giveReward('中長期目標が進捗！', `「${task.text}」をコツコツ前進（累計 ${record.steps} 回）！`, 15);
+  giveReward('中長期目標が進捗！', `「${task.text}」をコツコツ前進（累計 ${record.steps} 回）！`, 15, 'sapphire');
 }
 
-function giveReward(title, desc, gemAmount) {
-  state.gems += gemAmount;
-  saveState();
-  updateHeaderStats();
+/* ==============================
+   リッチ宝箱＆Gem受け取り演出
+   ============================== */
+function giveReward(title, desc, gemAmount, chestVariant = 'gold') {
+  pendingRewardGems = gemAmount;
+  clearInterval(countInterval);
 
-  const chest = document.getElementById('chest-emoji');
-  const burst = document.getElementById('gem-burst');
-  chest.style.animation = 'none';
-  burst.style.animation = 'none';
-  void chest.offsetWidth;
-  chest.style.animation = 'chestShake 0.6s ease-in-out';
-  burst.style.animation = 'gemPop 0.9s 0.3s forwards ease-out';
+  const chestBox = document.getElementById('chest-container');
+  const heroGem = document.getElementById('reward-gem-hero');
+  const countEl = document.getElementById('reward-gems');
+
+  // 状態リセット
+  chestBox.innerHTML = getChestSvg(chestVariant);
+  chestBox.className = 'chest-container shaking';
+  heroGem.className = 'reward-gem-hero';
+  countEl.textContent = '0';
 
   document.getElementById('reward-title').textContent = title;
   document.getElementById('reward-desc').textContent = desc;
-  document.getElementById('reward-gems').textContent = gemAmount;
   document.getElementById('reward-modal').classList.remove('hidden');
 
-  playSound('reward');
+  // Stage 1: ガタガタ揺れる音
+  playSound('shake');
+
+  // Stage 2: 0.62秒後に宝箱がパカッと開く！
+  setTimeout(() => {
+    if (document.getElementById('reward-modal').classList.contains('hidden')) return;
+    chestBox.className = 'chest-container opened bouncing';
+    heroGem.classList.add('show');
+    playSound('open');
+
+    // 宝箱の口の位置からパーティクル爆発
+    const rect = chestBox.getBoundingClientRect();
+    spawnBurst(rect.left + rect.width / 2, rect.top + rect.height * 0.45, 34, true);
+
+    // Stage 3: カウントアップ開始
+    let cur = 0;
+    const stepTime = Math.max(18, Math.floor(420 / gemAmount));
+    countInterval = setInterval(() => {
+      cur++;
+      countEl.textContent = cur;
+      if (cur % 3 === 0 || cur === gemAmount) playSound('tick', cur);
+      if (cur >= gemAmount) clearInterval(countInterval);
+    }, stepTime);
+  }, 620);
 }
 
-function closeRewardModal() {
+function tapChest() {
+  const chestBox = document.getElementById('chest-container');
+  if (!chestBox.classList.contains('opened')) return;
+  chestBox.classList.remove('bouncing');
+  void chestBox.offsetWidth;
+  chestBox.classList.add('bouncing');
+  const rect = chestBox.getBoundingClientRect();
+  spawnBurst(rect.left + rect.width / 2, rect.top + rect.height * 0.45, 12, true);
+  playSound('check');
+}
+
+function claimReward() {
+  clearInterval(countInterval);
+  const amount = pendingRewardGems;
+  if (amount <= 0) {
+    document.getElementById('reward-modal').classList.add('hidden');
+    return;
+  }
+  pendingRewardGems = 0;
+
+  // 飛び出し位置（ヒーローGemあたり）と到着位置（ヘッダーGemアイコン）を取得
+  const heroRect = document.getElementById('reward-counter-icon').getBoundingClientRect();
+  const targetRect = document.getElementById('gem-icon').getBoundingClientRect();
+
   document.getElementById('reward-modal').classList.add('hidden');
+
+  const flyCount = Math.min(8, Math.max(4, Math.floor(amount / 6)));
+  const startGems = state.gems;
+  const endGems = startGems + amount;
+  state.gems = endGems;
+  saveState();
+
+  const gemCountEl = document.getElementById('gem-count');
+  const gemPill = document.getElementById('gem-stat-pill');
+
+  spawnFlyingGems(
+    heroRect.left + heroRect.width / 2,
+    heroRect.top + heroRect.height / 2,
+    targetRect.left + targetRect.width / 2,
+    targetRect.top + targetRect.height / 2,
+    flyCount,
+    (idx) => {
+      // 1粒届くごとに数字が増え、ピルがポヨンと跳ねる
+      playSound('gemHit', idx);
+      const progress = (idx + 1) / flyCount;
+      gemCountEl.textContent = Math.round(startGems + amount * progress);
+      gemPill.classList.remove('bump');
+      void gemPill.offsetWidth;
+      gemPill.classList.add('bump');
+    },
+    () => {
+      gemCountEl.textContent = endGems;
+      setTimeout(() => gemPill.classList.remove('bump'), 200);
+    }
+  );
 }
 
 function updateHeaderStats() {
+  document.getElementById('streak-icon').innerHTML = getIcon(state.streak > 0 ? 'flame' : 'flameOff', 'md');
   document.getElementById('streak-count').textContent = state.streak;
   document.getElementById('gem-count').textContent = state.gems;
-  document.getElementById('sound-btn').textContent = state.soundEnabled ? '🔊' : '🔇';
+  document.getElementById('sound-btn').innerHTML = getIcon(state.soundEnabled ? 'soundOn' : 'soundOff', 'sm');
 }
 
 function toggleSound() {
@@ -555,7 +869,6 @@ function openEditorModal() {
   document.getElementById('editor-modal').classList.remove('hidden');
 }
 function closeEditorModal() {
-  document.getElementById('editor-modal').classList.remove('hidden');
   document.getElementById('editor-modal').classList.add('hidden');
 }
 function saveEditor() {
