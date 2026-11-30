@@ -13,21 +13,28 @@
 </head>
 <body>
 
+  <!-- パーティクル＆吸い込みGem演出用 Canvas -->
+  <canvas id="fx-canvas"></canvas>
+
   <!-- Duolingo風ステータスバー -->
   <header class="top-bar">
     <div class="stats-row">
       <div class="stat-pill streak" title="Daily連続達成日数">
-        <span>🔥</span>
+        <span id="streak-icon"></span>
         <span id="streak-count">0</span>
       </div>
-      <div class="stat-pill gems" title="獲得ジェム">
-        <span>💎</span>
+      <div class="stat-pill gems" id="gem-stat-pill" title="獲得ジェム">
+        <span id="gem-icon"></span>
         <span id="gem-count">0</span>
       </div>
       <div class="action-buttons">
-        <button class="duo-btn icon-btn" onclick="toggleSound()" id="sound-btn" title="効果音">🔊</button>
-        <button class="duo-btn small-btn blue" onclick="openScheduleModal()">📅 予定</button>
-        <button class="duo-btn small-btn gray" onclick="openEditorModal()">📝 MD</button>
+        <button class="duo-btn icon-btn" onclick="toggleSound()" id="sound-btn" title="効果音"></button>
+        <button class="duo-btn small-btn blue btn-with-icon" onclick="openScheduleModal()">
+          <span id="schedule-btn-icon"></span><span>予定</span>
+        </button>
+        <button class="duo-btn small-btn gray btn-with-icon" onclick="openEditorModal()">
+          <span id="editor-btn-icon"></span><span>MD</span>
+        </button>
       </div>
     </div>
 
@@ -49,37 +56,38 @@
     <div class="controls-area">
       <div class="filter-bar" id="filter-bar"></div>
       <div class="sub-controls">
-        <button class="toggle-chip" id="hide-done-btn" onclick="toggleHideCompleted()">
-          👁️ 完了済みを隠す
-        </button>
-        <button class="toggle-chip" onclick="toggleAllCollapse()">
-          📂 すべて開閉
-        </button>
+        <button class="toggle-chip" id="hide-done-btn" onclick="toggleHideCompleted()"></button>
+        <button class="toggle-chip" id="collapse-all-btn" onclick="toggleAllCollapse()"></button>
       </div>
     </div>
 
     <div id="task-sections"></div>
   </main>
 
-  <!-- ご褒美宝箱モーダル -->
+  <!-- リッチ宝箱演出モーダル -->
   <div id="reward-modal" class="modal-overlay hidden">
-    <div class="modal-card reward-card">
-      <div class="chest-stage">
-        <div id="chest-emoji" class="chest-emoji">🧰</div>
-        <div id="gem-burst" class="gem-burst">💎✨</div>
+    <div class="sunburst-bg"></div>
+    <div class="modal-card reward-card" id="reward-card">
+      <div class="chest-stage" id="chest-stage">
+        <div id="chest-container" class="chest-container" onclick="tapChest()"></div>
+        <div id="reward-gem-hero" class="reward-gem-hero"></div>
       </div>
       <h2 id="reward-title" class="reward-title">Daily クリア！</h2>
       <p id="reward-desc" class="reward-desc">今日の必須タスクをすべて終えました！</p>
-      <div class="reward-amount">+<span id="reward-gems">50</span> 💎</div>
-      <button class="duo-btn large-btn green" onclick="closeRewardModal()">つづける</button>
+      <div class="reward-counter-pill">
+        <span id="reward-counter-icon"></span>
+        <span class="plus-sign">+</span>
+        <span id="reward-gems">0</span>
+      </div>
+      <button class="duo-btn large-btn green" id="reward-claim-btn" onclick="claimReward()">うけとる！</button>
     </div>
   </div>
 
   <!-- コンテスト予定日設定モーダル -->
   <div id="schedule-modal" class="modal-overlay hidden">
     <div class="modal-card">
-      <h2>📅 コンテスト開催日設定</h2>
-      <p class="modal-sub">設定した当日になると、最優先ミッションとして表示され、参加すると特別宝箱がもらえます！</p>
+      <h2 class="modal-heading"><span id="modal-cal-icon"></span> コンテスト開催日設定</h2>
+      <p class="modal-sub">設定した当日になると最優先ミッションとして表示され、参加すると特別宝箱が開きます！</p>
       <div class="form-group">
         <label>次回 OMC 開催日</label>
         <input type="date" id="omc-date-input">
@@ -99,7 +107,7 @@
   <div id="editor-modal" class="modal-overlay hidden">
     <div class="modal-card full-card">
       <div class="editor-header">
-        <h2>📝 目標リスト編集</h2>
+        <h2 class="modal-heading"><span id="modal-edit-icon"></span> 目標リスト編集</h2>
         <button class="duo-btn small-btn blue" onclick="reloadFromExternalMd()">goals.mdを再読込</button>
       </div>
       <textarea id="md-editor-textarea"></textarea>
@@ -110,6 +118,7 @@
     </div>
   </div>
 
+  <script src="icons.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
