@@ -39,7 +39,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .stat-pill {
@@ -52,10 +52,7 @@ body {
 .stat-pill.streak { color: var(--duo-orange); }
 .stat-pill.gems { color: var(--duo-blue); }
 
-.action-buttons {
-  display: flex;
-  gap: 6px;
-}
+.action-buttons { display: flex; gap: 6px; }
 
 /* Duolingo風 立体ボタン */
 .duo-btn {
@@ -65,12 +62,9 @@ body {
   border-radius: 12px;
   cursor: pointer;
   color: white;
-  text-transform: uppercase;
-  transition: transform 0.08s, border-bottom-width 0.08s;
+  transition: transform 0.08s;
 }
-.duo-btn:active {
-  transform: translateY(2px);
-}
+.duo-btn:active { transform: translateY(2px); }
 
 .small-btn {
   padding: 7px 11px;
@@ -110,7 +104,7 @@ body {
 }
 .progress-track {
   flex: 1;
-  height: 18px;
+  height: 16px;
   background: var(--duo-gray);
   border-radius: 999px;
   overflow: hidden;
@@ -126,16 +120,13 @@ body {
 }
 .progress-shine {
   position: absolute;
-  top: 3px;
-  left: 8px;
-  right: 8px;
-  height: 5px;
+  top: 3px; left: 8px; right: 8px; height: 4px;
   background: rgba(255, 255, 255, 0.35);
   border-radius: 999px;
 }
 .progress-label {
   font-weight: 800;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   color: var(--duo-green-dark);
   min-width: 44px;
   text-align: right;
@@ -145,42 +136,138 @@ body {
 main {
   max-width: 600px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 14px 16px;
 }
 
 .goal-banner {
   background: linear-gradient(135deg, #58CC02, #46A302);
   color: white;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border-radius: 16px;
   font-weight: 800;
-  font-size: 0.95rem;
-  margin-bottom: 20px;
+  font-size: 0.9rem;
+  margin-bottom: 14px;
   border-bottom: 4px solid #3B8A02;
 }
+
+/* 絞り込みタブエリア */
+.controls-area { margin-bottom: 16px; }
+.filter-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 8px;
+  scrollbar-width: none;
+}
+.filter-bar::-webkit-scrollbar { display: none; }
+
+.filter-tab {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.82rem;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #F7F7F7;
+  color: var(--text-sub);
+  border: 2px solid var(--duo-gray);
+  border-bottom: 3px solid var(--duo-gray-dark);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.filter-tab.active {
+  background: #E8F8FE;
+  color: var(--duo-blue-dark);
+  border-color: var(--duo-blue);
+  border-bottom-color: var(--duo-blue-dark);
+}
+.filter-count {
+  background: rgba(0,0,0,0.08);
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+}
+.filter-tab.active .filter-count {
+  background: var(--duo-blue);
+  color: white;
+}
+
+.sub-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.toggle-chip {
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #F7F7F7;
+  color: var(--text-sub);
+  border: 2px solid var(--duo-gray);
+  cursor: pointer;
+}
+.toggle-chip.active {
+  background: #FFF4E5;
+  color: var(--duo-orange-dark);
+  border-color: var(--duo-orange);
+}
+
+/* 第1階層：優先度セクション */
+.priority-section { margin-bottom: 18px; }
 
 .section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 22px 0 10px;
+  padding: 10px 14px;
+  background: #F7F7F7;
+  border: 2px solid var(--duo-gray);
+  border-bottom: 4px solid var(--duo-gray);
+  border-radius: 14px;
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 10px;
 }
+.section-header:active { transform: translateY(1px); }
+
 .section-title {
-  font-size: 1.05rem;
+  font-size: 0.98rem;
   font-weight: 800;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+}
+.arrow-icon {
+  font-size: 0.75rem;
+  color: var(--text-sub);
+  transition: transform 0.2s;
+  display: inline-block;
+}
+.priority-section.collapsed .arrow-icon { transform: rotate(-90deg); }
+.priority-section.collapsed .section-body { display: none; }
+
+.section-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.section-count {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-sub);
 }
 .section-badge {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   padding: 2px 8px;
   border-radius: 999px;
   color: white;
   font-weight: 800;
 }
 
-/* 優先度ごとのカラー */
 .p-event .section-badge { background: var(--duo-red); }
 .p-0 .section-badge { background: var(--duo-green); }
 .p-1 .section-badge { background: var(--duo-blue); }
@@ -188,18 +275,70 @@ main {
 .p-3 .section-badge { background: var(--duo-orange); }
 .p-4 .section-badge { background: #777; }
 
-/* タスクカード */
+/* 第2階層：教科ボックス */
+.category-group {
+  background: #F9FAFB;
+  border: 2px solid #EBEBEB;
+  border-radius: 16px;
+  padding: 10px 10px 4px;
+  margin-bottom: 12px;
+}
+.category-group.all-done {
+  background: #F3FDE8;
+  border-color: #BCE89C;
+}
+.category-group.collapsed .category-tasks { display: none; }
+.category-group.collapsed { padding-bottom: 10px; }
+
+.category-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 8px;
+  cursor: pointer;
+  user-select: none;
+}
+.category-group.collapsed .category-header { padding-bottom: 0; }
+
+.category-name {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #4B5563;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.category-group.all-done .category-name { color: var(--duo-green-dark); }
+
+.cat-progress {
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #E5E7EB;
+  color: #4B5563;
+}
+.category-group.all-done .cat-progress {
+  background: var(--duo-green);
+  color: white;
+}
+
+/* 第3階層：タスクカード */
 .task-card {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   background: #FFFFFF;
   border: 2px solid var(--duo-gray);
   border-bottom: 4px solid var(--duo-gray);
-  border-radius: 16px;
-  padding: 13px 14px;
-  margin-bottom: 10px;
-  transition: transform 0.1s, background-color 0.2s, border-color 0.2s;
+  border-radius: 14px;
+  padding: 11px 12px;
+  margin-bottom: 8px;
+  transition: transform 0.1s, background-color 0.2s;
+}
+.task-card.subtask {
+  margin-left: 18px;
+  border-left: 4px solid var(--duo-blue);
 }
 .task-card.event-active {
   border-color: var(--duo-red);
@@ -215,18 +354,17 @@ main {
   color: var(--text-sub);
 }
 
-/* カスタムチェックボックス */
 .check-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
   border: 2px solid var(--duo-gray-dark);
   background: white;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 900;
   color: white;
   cursor: pointer;
@@ -236,57 +374,51 @@ main {
   border-color: var(--duo-green-dark);
 }
 
-.task-body {
-  flex: 1;
-  min-width: 0;
-}
+.task-body { flex: 1; min-width: 0; }
 .task-meta {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   flex-wrap: wrap;
 }
-.cat-tag {
-  font-size: 0.7rem;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: #F0F0F0;
-  color: var(--text-sub);
-}
 .status-tag {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 800;
   color: var(--duo-blue-dark);
 }
 .event-tag {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 800;
   color: var(--duo-red);
 }
-
 .task-title {
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 700;
   line-height: 1.4;
   word-break: break-word;
 }
 
-/* 中長期進捗ボタン */
 .progress-step-btn {
   background: var(--duo-orange);
   border-bottom: 3px solid var(--duo-orange-dark);
   color: white;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 800;
-  padding: 6px 10px;
+  padding: 6px 9px;
   border-radius: 10px;
   border-top: none; border-left: none; border-right: none;
   flex-shrink: 0;
   cursor: pointer;
 }
 .progress-step-btn:active { transform: translateY(2px); }
+
+.empty-msg {
+  text-align: center;
+  padding: 36px 16px;
+  color: var(--text-sub);
+  font-weight: 800;
+}
 
 /* モーダル共通 */
 .modal-overlay {
@@ -362,10 +494,7 @@ main {
   align-items: center;
   justify-content: center;
 }
-.chest-emoji {
-  font-size: 4.5rem;
-  animation: chestShake 0.6s ease-in-out;
-}
+.chest-emoji { font-size: 4.5rem; animation: chestShake 0.6s ease-in-out; }
 .gem-burst {
   position: absolute;
   font-size: 2.2rem;
