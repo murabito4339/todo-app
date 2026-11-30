@@ -1,8 +1,9 @@
-const CACHE_NAME = 'study-quest-v2';
+const CACHE_NAME = 'study-quest-v3';
 const URLS_TO_CACHE = [
   './',
   './index.html',
   './style.css',
+  './icons.js',
   './app.js',
   './goals.md',
   './manifest.json',
