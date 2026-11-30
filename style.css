@@ -25,6 +25,31 @@ body {
   padding-bottom: 50px;
 }
 
+/* パーティクルCanvas（画面最前面・タップ透過） */
+#fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 200;
+}
+
+/* SVGアイコン共通サイズ */
+.svg-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.svg-icon svg { width: 100%; height: 100%; display: block; }
+.svg-icon.sm { width: 15px; height: 15px; }
+.svg-icon.md { width: 20px; height: 20px; }
+.svg-icon.lg { width: 26px; height: 26px; }
+.svg-icon.xl { width: 52px; height: 52px; }
+
 /* ヘッダー */
 .top-bar {
   position: sticky;
@@ -46,15 +71,16 @@ body {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-weight: 800;
-  font-size: 1.05rem;
+  font-weight: 900;
+  font-size: 1.1rem;
+  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .stat-pill.streak { color: var(--duo-orange); }
 .stat-pill.gems { color: var(--duo-blue); }
+.stat-pill.bump { transform: scale(1.28); }
 
 .action-buttons { display: flex; gap: 6px; }
 
-/* Duolingo風 立体ボタン */
 .duo-btn {
   font-family: inherit;
   font-weight: 800;
@@ -66,6 +92,11 @@ body {
 }
 .duo-btn:active { transform: translateY(2px); }
 
+.btn-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .small-btn {
   padding: 7px 11px;
   font-size: 0.8rem;
@@ -73,16 +104,17 @@ body {
 }
 .icon-btn {
   padding: 6px 9px;
-  font-size: 0.9rem;
   background: #F7F7F7;
   color: var(--text-main);
   border: 2px solid var(--duo-gray);
   border-bottom: 3px solid var(--duo-gray-dark);
+  display: inline-flex;
+  align-items: center;
 }
 .large-btn {
   width: 100%;
   padding: 14px;
-  font-size: 1rem;
+  font-size: 1.05rem;
   border-bottom: 4px solid rgba(0,0,0,0.2);
 }
 
@@ -108,7 +140,6 @@ body {
   background: var(--duo-gray);
   border-radius: 999px;
   overflow: hidden;
-  position: relative;
 }
 .progress-fill {
   height: 100%;
@@ -145,12 +176,15 @@ main {
   padding: 12px 16px;
   border-radius: 16px;
   font-weight: 800;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   margin-bottom: 14px;
   border-bottom: 4px solid #3B8A02;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-/* 絞り込みタブエリア */
+/* 絞り込みタブ */
 .controls-area { margin-bottom: 16px; }
 .filter-bar {
   display: flex;
@@ -166,7 +200,7 @@ main {
   font-family: inherit;
   font-weight: 800;
   font-size: 0.82rem;
-  padding: 8px 12px;
+  padding: 7px 11px;
   border-radius: 12px;
   background: #F7F7F7;
   color: var(--text-sub);
@@ -189,16 +223,9 @@ main {
   border-radius: 999px;
   font-size: 0.72rem;
 }
-.filter-tab.active .filter-count {
-  background: var(--duo-blue);
-  color: white;
-}
+.filter-tab.active .filter-count { background: var(--duo-blue); color: white; }
 
-.sub-controls {
-  display: flex;
-  gap: 8px;
-  margin-top: 4px;
-}
+.sub-controls { display: flex; gap: 8px; margin-top: 4px; }
 .toggle-chip {
   font-family: inherit;
   font-size: 0.78rem;
@@ -209,6 +236,9 @@ main {
   color: var(--text-sub);
   border: 2px solid var(--duo-gray);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .toggle-chip.active {
   background: #FFF4E5;
@@ -218,7 +248,6 @@ main {
 
 /* 第1階層：優先度セクション */
 .priority-section { margin-bottom: 18px; }
-
 .section-header {
   display: flex;
   align-items: center;
@@ -232,17 +261,15 @@ main {
   user-select: none;
   margin-bottom: 10px;
 }
-.section-header:active { transform: translateY(1px); }
-
 .section-title {
-  font-size: 0.98rem;
+  font-size: 0.96rem;
   font-weight: 800;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 .arrow-icon {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--text-sub);
   transition: transform 0.2s;
   display: inline-block;
@@ -250,16 +277,7 @@ main {
 .priority-section.collapsed .arrow-icon { transform: rotate(-90deg); }
 .priority-section.collapsed .section-body { display: none; }
 
-.section-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.section-count {
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: var(--text-sub);
-}
+.section-count { font-size: 0.82rem; font-weight: 800; color: var(--text-sub); }
 .section-badge {
   font-size: 0.72rem;
   padding: 2px 8px;
@@ -267,7 +285,6 @@ main {
   color: white;
   font-weight: 800;
 }
-
 .p-event .section-badge { background: var(--duo-red); }
 .p-0 .section-badge { background: var(--duo-green); }
 .p-1 .section-badge { background: var(--duo-blue); }
@@ -283,10 +300,7 @@ main {
   padding: 10px 10px 4px;
   margin-bottom: 12px;
 }
-.category-group.all-done {
-  background: #F3FDE8;
-  border-color: #BCE89C;
-}
+.category-group.all-done { background: #F3FDE8; border-color: #BCE89C; }
 .category-group.collapsed .category-tasks { display: none; }
 .category-group.collapsed { padding-bottom: 10px; }
 
@@ -299,7 +313,6 @@ main {
   user-select: none;
 }
 .category-group.collapsed .category-header { padding-bottom: 0; }
-
 .category-name {
   font-size: 0.88rem;
   font-weight: 800;
@@ -318,10 +331,7 @@ main {
   background: #E5E7EB;
   color: #4B5563;
 }
-.category-group.all-done .cat-progress {
-  background: var(--duo-green);
-  color: white;
-}
+.category-group.all-done .cat-progress { background: var(--duo-green); color: white; }
 
 /* 第3階層：タスクカード */
 .task-card {
@@ -334,25 +344,15 @@ main {
   border-radius: 14px;
   padding: 11px 12px;
   margin-bottom: 8px;
-  transition: transform 0.1s, background-color 0.2s;
 }
-.task-card.subtask {
-  margin-left: 18px;
-  border-left: 4px solid var(--duo-blue);
-}
+.task-card.subtask { margin-left: 18px; border-left: 4px solid var(--duo-blue); }
 .task-card.event-active {
   border-color: var(--duo-red);
   border-bottom-color: #D33131;
   background: #FFF5F5;
 }
-.task-card.done {
-  background: #F7F7F7;
-  opacity: 0.72;
-}
-.task-card.done .task-title {
-  text-decoration: line-through;
-  color: var(--text-sub);
-}
+.task-card.done { background: #F7F7F7; opacity: 0.72; }
+.task-card.done .task-title { text-decoration: line-through; color: var(--text-sub); }
 
 .check-btn {
   width: 26px;
@@ -369,35 +369,33 @@ main {
   color: white;
   cursor: pointer;
 }
-.task-card.done .check-btn {
-  background: var(--duo-green);
-  border-color: var(--duo-green-dark);
-}
+.task-card.done .check-btn { background: var(--duo-green); border-color: var(--duo-green-dark); }
 
 .task-body { flex: 1; min-width: 0; }
 .task-meta {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 2px;
+  margin-bottom: 3px;
   flex-wrap: wrap;
 }
 .status-tag {
   font-size: 0.72rem;
   font-weight: 800;
   color: var(--duo-blue-dark);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .event-tag {
   font-size: 0.72rem;
   font-weight: 800;
   color: var(--duo-red);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
-.task-title {
-  font-size: 0.9rem;
-  font-weight: 700;
-  line-height: 1.4;
-  word-break: break-word;
-}
+.task-title { font-size: 0.9rem; font-weight: 700; line-height: 1.4; word-break: break-word; }
 
 .progress-step-btn {
   background: var(--duo-orange);
@@ -418,107 +416,188 @@ main {
   padding: 36px 16px;
   color: var(--text-sub);
   font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
 
 /* モーダル共通 */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.55);
+  background: rgba(0,0,0,0.68);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
   z-index: 100;
+  overflow: hidden;
 }
 .modal-overlay.hidden { display: none; }
 
 .modal-card {
+  position: relative;
+  z-index: 105;
   background: white;
-  border-radius: 20px;
+  border-radius: 22px;
   padding: 22px;
   width: 100%;
   max-width: 420px;
   border: 2px solid var(--duo-gray);
-  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  box-shadow: 0 12px 36px rgba(0,0,0,0.25);
 }
-.modal-card.full-card {
-  max-width: 600px;
-  height: 85vh;
-  display: flex;
-  flex-direction: column;
-}
-.modal-card h2 { margin: 0 0 8px; font-size: 1.2rem; font-weight: 800; }
+.modal-card.full-card { max-width: 600px; height: 85vh; display: flex; flex-direction: column; }
+.modal-heading { margin: 0 0 8px; font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
 .modal-sub { font-size: 0.85rem; color: var(--text-sub); margin-bottom: 16px; }
 
 .form-group { margin-bottom: 14px; }
 .form-group label { display: block; font-size: 0.85rem; font-weight: 800; margin-bottom: 6px; }
 .form-group input[type="date"] {
-  width: 100%;
-  padding: 10px;
-  border-radius: 12px;
-  border: 2px solid var(--duo-gray);
-  font-size: 1rem;
-  font-family: inherit;
+  width: 100%; padding: 10px; border-radius: 12px;
+  border: 2px solid var(--duo-gray); font-size: 1rem; font-family: inherit;
 }
 
-.editor-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-}
+.editor-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 #md-editor-textarea {
-  flex: 1;
-  width: 100%;
-  border: 2px solid var(--duo-gray);
-  border-radius: 12px;
-  padding: 12px;
-  font-family: monospace;
-  font-size: 0.9rem;
-  resize: none;
-  margin-bottom: 12px;
+  flex: 1; width: 100%; border: 2px solid var(--duo-gray); border-radius: 12px;
+  padding: 12px; font-family: monospace; font-size: 0.9rem; resize: none; margin-bottom: 12px;
 }
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ==============================
+   リッチ宝箱＆Gem受け取り演出
+   ============================== */
+.sunburst-bg {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 215, 0, 0.22) 0deg 15deg,
+    transparent 15deg 30deg
+  );
+  animation: spinSlow 14s linear infinite;
+  pointer-events: none;
+  z-index: 101;
 }
 
-/* 宝箱演出モーダル */
-.reward-card { text-align: center; }
+.reward-card {
+  text-align: center;
+  max-width: 360px;
+  padding: 26px 22px;
+  animation: cardPopIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 .chest-stage {
   position: relative;
-  height: 110px;
+  height: 155px;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.chest-emoji { font-size: 4.5rem; animation: chestShake 0.6s ease-in-out; }
-.gem-burst {
-  position: absolute;
-  font-size: 2.2rem;
-  opacity: 0;
-  animation: gemPop 0.9s 0.3s forwards ease-out;
-}
-.reward-title { font-size: 1.4rem; color: var(--duo-orange); margin: 4px 0; }
-.reward-desc { font-size: 0.9rem; color: var(--text-sub); margin: 0 0 12px; font-weight: 700; }
-.reward-amount {
-  font-size: 1.8rem;
-  font-weight: 900;
-  color: var(--duo-blue);
-  margin-bottom: 18px;
+  margin-bottom: 6px;
 }
 
-@keyframes chestShake {
-  0%, 100% { transform: scale(1) rotate(0deg); }
-  20% { transform: scale(1.1) rotate(-10deg); }
-  40% { transform: scale(1.1) rotate(10deg); }
-  60% { transform: scale(1.15) rotate(-8deg); }
-  80% { transform: scale(1.2) rotate(5deg); }
+.chest-container {
+  width: 140px;
+  height: 130px;
+  cursor: pointer;
 }
-@keyframes gemPop {
-  0% { transform: translateY(10px) scale(0.3); opacity: 0; }
-  60% { transform: translateY(-38px) scale(1.3); opacity: 1; }
-  100% { transform: translateY(-32px) scale(1); opacity: 1; }
+.chest-svg { width: 100%; height: 100%; overflow: visible; }
+
+/* 宝箱揺れアニメーション */
+.chest-container.shaking {
+  animation: chestChargeShake 0.65s ease-in-out;
+}
+.chest-container.bouncing {
+  animation: chestOpenBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 宝箱の蓋が開く */
+.chest-lid-group {
+  transform-origin: 24px 62px;
+  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.chest-container.opened .chest-lid-group {
+  transform: translateY(-14px) rotate(-26deg);
+}
+.chest-beam {
+  transition: opacity 0.3s ease;
+}
+.chest-container.opened .chest-beam {
+  opacity: 0.75;
+}
+
+/* 宝箱から浮かび上がるヒーローGem */
+.reward-gem-hero {
+  position: absolute;
+  top: 10px;
+  opacity: 0;
+  transform: translateY(35px) scale(0.2);
+  pointer-events: none;
+  filter: drop-shadow(0 4px 12px rgba(28, 176, 246, 0.55));
+}
+.reward-gem-hero.show {
+  animation: heroGemFloat 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
+             heroGemBob 2.2s 0.65s ease-in-out infinite;
+}
+
+.reward-title {
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: var(--duo-orange);
+  margin: 4px 0;
+}
+.reward-desc {
+  font-size: 0.88rem;
+  color: var(--text-sub);
+  margin: 0 0 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.reward-counter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #E8F8FE;
+  border: 2px solid var(--duo-blue);
+  border-radius: 16px;
+  padding: 8px 20px;
+  margin-bottom: 18px;
+  font-size: 1.75rem;
+  font-weight: 900;
+  color: var(--duo-blue-dark);
+}
+.reward-counter-pill .svg-icon { width: 28px; height: 28px; }
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes cardPopIn {
+  from { transform: scale(0.75); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes chestChargeShake {
+  0%   { transform: scale(0.95) rotate(0deg); }
+  20%  { transform: scale(1.03) rotate(-7deg); }
+  40%  { transform: scale(1.06) rotate(7deg); }
+  60%  { transform: scale(1.1) rotate(-9deg); }
+  80%  { transform: scale(1.13) rotate(9deg); }
+  100% { transform: scale(1.05) rotate(0deg); }
+}
+@keyframes chestOpenBounce {
+  0%   { transform: scale(1.12, 0.88); }
+  50%  { transform: scale(0.95, 1.08); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes heroGemFloat {
+  0%   { opacity: 0; transform: translateY(45px) scale(0.2) rotate(-20deg); }
+  100% { opacity: 1; transform: translateY(-6px) scale(1) rotate(0deg); }
+}
+@keyframes heroGemBob {
+  0%, 100% { transform: translateY(-6px); }
+  50%      { transform: translateY(-14px); }
 }
