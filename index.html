@@ -44,6 +44,20 @@
 
   <main id="app-container">
     <div id="goal-banner" class="goal-banner"></div>
+
+    <!-- 階層絞り込みタブ＆表示切替 -->
+    <div class="controls-area">
+      <div class="filter-bar" id="filter-bar"></div>
+      <div class="sub-controls">
+        <button class="toggle-chip" id="hide-done-btn" onclick="toggleHideCompleted()">
+          👁️ 完了済みを隠す
+        </button>
+        <button class="toggle-chip" onclick="toggleAllCollapse()">
+          📂 すべて開閉
+        </button>
+      </div>
+    </div>
+
     <div id="task-sections"></div>
   </main>
 
