@@ -1,22 +1,35 @@
 const STATE_KEY = 'study_quest_state_v1';
 const MD_CACHE_KEY = 'study_quest_md_v1';
 
-// 状態データの初期値
 let state = {
   gems: 0,
   streak: 0,
-  lastStreakDate: '',       // 最後にDaily全クリした日 (YYYY-MM-DD)
-  dailyRewardDate: '',      // 今日すでにDaily宝箱を受け取ったか
+  lastStreakDate: '',
+  dailyRewardDate: '',
   soundEnabled: true,
-  omcDate: '',              // ユーザーが設定した次回OMC日
-  abcDate: '',              // ユーザーが設定した次回ABC日
-  // タスクごとの進捗履歴 { [taskId]: { lastDoneDate: 'YYYY-MM-DD', steps: 0, donePermanent: false } }
+  omcDate: '',
+  abcDate: '',
+  activeFilter: 'all',      // 'all' | 'event' | '0' | '1' | '2' | '3' | '4'
+  hideCompleted: false,
+  collapsed: {},            // { [key]: true }
   tasks: {}
 };
 
 let currentMdText = '';
 
-// ローカルタイム基準で YYYY-MM-DD を返す（日本時間ズレ防止）
+// 教科ごとのアイコン
+const CATEGORY_ICONS = {
+  '数学': '📐',
+  '数学オリンピック': '🏅',
+  '情報オリンピック': '💻',
+  '英語': '🔤',
+  '物理': '⚛️',
+  '化学': '🧪',
+  '古文漢文': '📜',
+  'BL4S': '🔬',
+  '数学研究': '📚'
+};
+
 function getTodayStr(offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -33,7 +46,6 @@ function diffDays(dateStr1, dateStr2) {
   return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
 }
 
-// Web Audio APIでDuolingo風の効果音を鳴らす（音声ファイル不要）
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
 
@@ -48,8 +60,8 @@ function playSound(type) {
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(523.25, now); // C5
-      osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.08); // G5
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.08);
       gain.gain.setValueAtTime(0.18, now);
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
       osc.connect(gain);
@@ -57,7 +69,7 @@ function playSound(type) {
       osc.start(now);
       osc.stop(now + 0.18);
     } else if (type === 'reward') {
-      const notes = [523.25, 659.25, 783.99, 1046.50]; // C-E-G-C
+      const notes = [523.25, 659.25, 783.99, 1046.50];
       notes.forEach((freq, i) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -71,7 +83,7 @@ function playSound(type) {
         osc.stop(now + i * 0.09 + 0.28);
       });
     }
-  } catch (e) { /* ignore audio errors */ }
+  } catch (e) {}
 }
 
 function loadState() {
@@ -79,7 +91,6 @@ function loadState() {
   if (saved) {
     state = { ...state, ...JSON.parse(saved) };
   }
-  // 連続達成日が昨日より前ならストリーク切れ判定
   const today = getTodayStr();
   const yesterday = getTodayStr(-1);
   if (state.lastStreakDate && state.lastStreakDate !== today && state.lastStreakDate !== yesterday) {
@@ -92,7 +103,6 @@ function saveState() {
   localStorage.setItem(STATE_KEY, JSON.stringify(state));
 }
 
-// goals.md（外部ファイル）を読み込む
 async function initApp() {
   loadState();
   const cachedMd = localStorage.getItem(MD_CACHE_KEY);
@@ -114,48 +124,56 @@ async function fetchExternalMd() {
     render();
   } catch (err) {
     document.getElementById('task-sections').innerHTML =
-      `<p style="color:#FF4B4B;font-weight:bold;">goals.mdの読み込みに失敗しました。ローカルファイル直開きではなく、Live ServerまたはGitHub Pagesから開いてください。</p>`;
+      `<p style="color:#FF4B4B;font-weight:bold;">goals.mdの読み込みに失敗しました。Live ServerまたはGitHub Pagesから開いてください。</p>`;
   }
 }
 
-// Markdownをパースしてタスク配列に変換
+// Markdownパース（句点直後の数字やインデント階層にも対応）
 function parseGoalsMd(mdText) {
   const lines = mdText.split('\n');
   let bannerText = '目標に向かって進もう！';
   let currentCategory = 'その他';
+  let lastParentPriority = 0;
   const parsedTasks = [];
 
   lines.forEach((rawLine) => {
-    const line = rawLine.trim();
-    if (!line) return;
+    const trimmed = rawLine.trim();
+    if (!trimmed) return;
 
-    if (line.startsWith('**') && line.endsWith('**')) {
-      bannerText = line.replace(/\*\*/g, '');
+    if (trimmed.startsWith('**') && trimmed.endsWith('**')) {
+      bannerText = trimmed.replace(/\*\*/g, '');
       return;
     }
-    if (line.startsWith('## ')) {
-      currentCategory = line.slice(3).trim();
+    if (trimmed.startsWith('## ')) {
+      currentCategory = trimmed.slice(3).trim();
       return;
     }
-    const taskMatch = line.match(/^-\s\[( |x|X)\]\s(.*)$/);
+
+    const taskMatch = rawLine.match(/^(\s*)-\s\[( |x|X)\]\s(.*)$/);
     if (taskMatch) {
-      let body = taskMatch[2].trim();
-      let priority = 0;
+      const isSubtask = taskMatch[1].length >= 2;
+      let body = taskMatch[3].trim();
+      let priority = isSubtask ? lastParentPriority : 0;
 
-      // 末尾の数字 (0〜4) を抽出
-      const pMatch = body.match(/\s([0-4])$/);
+      // 末尾の数字 (0〜4) を抽出（スペースや句点・カッコの直後に対応）
+      const pMatch = body.match(/^(.*?)([。．\)\）\s])([0-4])$/);
       if (pMatch) {
-        priority = parseInt(pMatch[1], 10);
-        body = body.slice(0, pMatch.index).trim();
+        priority = parseInt(pMatch[3], 10);
+        const sep = pMatch[2].trim();
+        body = (pMatch[1] + sep).trim();
       }
 
-      // 一意ID（カテゴリ + 先頭テキストで作成）
+      if (!isSubtask) {
+        lastParentPriority = priority;
+      }
+
       const id = `${currentCategory}::${body}`;
       parsedTasks.push({
         id,
         category: currentCategory,
         text: body,
-        priority
+        priority,
+        isSubtask
       });
     }
   });
@@ -163,46 +181,28 @@ function parseGoalsMd(mdText) {
   return { bannerText, tasks: parsedTasks };
 }
 
-// OMC / ABC の当日判定
 function isEventToday(task) {
   if (task.priority !== 4) return false;
   const todayStr = getTodayStr();
-  const dayOfWeek = new Date().getDay(); // 0:日, 6:土
+  const dayOfWeek = new Date().getDay();
   const upper = task.text.toUpperCase();
 
-  if (upper.includes('OMC')) {
-    return state.omcDate === todayStr;
-  }
+  if (upper.includes('OMC')) return state.omcDate === todayStr;
   if (upper.includes('ABC')) {
-    if (state.abcDate) {
-      return state.abcDate === todayStr;
-    }
-    // 未設定時は毎週土曜日をABC開催日とみなす
-    return dayOfWeek === 6;
+    return state.abcDate ? state.abcDate === todayStr : dayOfWeek === 6;
   }
   return false;
 }
 
-// タスクが現在「完了状態」か判定
 function isTaskDoneNow(task) {
   const record = state.tasks[task.id] || {};
   const todayStr = getTodayStr();
   const diff = diffDays(record.lastDoneDate, todayStr);
 
-  if (task.priority === 0 || task.priority === 4) {
-    return record.lastDoneDate === todayStr;
-  }
-  if (task.priority === 1) {
-    // 隔日：今日やったか、昨日やった（＝今日は休み）なら完了扱い表示
-    return diff < 2;
-  }
-  if (task.priority === 2) {
-    // 隔週：14日以内なら完了扱い
-    return diff < 14;
-  }
-  if (task.priority === 3) {
-    return !!record.donePermanent;
-  }
+  if (task.priority === 0 || task.priority === 4) return record.lastDoneDate === todayStr;
+  if (task.priority === 1) return diff < 2;
+  if (task.priority === 2) return diff < 14;
+  if (task.priority === 3) return !!record.donePermanent;
   return false;
 }
 
@@ -225,20 +225,43 @@ function getStatusNote(task) {
   return '';
 }
 
+function renderFilterBar(groups) {
+  const bar = document.getElementById('filter-bar');
+  const countRemaining = (arr) => arr.filter(t => !isTaskDoneNow(t)).length;
+
+  const tabs = [
+    { key: 'all', label: 'すべて', count: Object.values(groups).flat().filter(t => !isTaskDoneNow(t)).length },
+    ...(groups.event.length > 0 ? [{ key: 'event', label: '⚡ 当日', count: countRemaining(groups.event) }] : []),
+    { key: '0', label: '🔥 Daily', count: countRemaining(groups[0]) },
+    { key: '1', label: '⚡ 隔日', count: countRemaining(groups[1]) },
+    { key: '2', label: '🗓️ 隔週', count: countRemaining(groups[2]) },
+    { key: '3', label: '🏔️ 中長期', count: countRemaining(groups[3]) },
+    { key: '4', label: '🏆 イベント', count: countRemaining(groups[4]) }
+  ];
+
+  bar.innerHTML = '';
+  tabs.forEach(tab => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-tab' + (state.activeFilter === tab.key ? ' active' : '');
+    btn.innerHTML = `<span>${tab.label}</span><span class="filter-count">${tab.count}</span>`;
+    btn.onclick = () => {
+      state.activeFilter = tab.key;
+      saveState();
+      render();
+    };
+    bar.appendChild(btn);
+  });
+
+  const hideBtn = document.getElementById('hide-done-btn');
+  hideBtn.classList.toggle('active', state.hideCompleted);
+  hideBtn.textContent = state.hideCompleted ? '👁️ 完了済みを非表示中' : '👁️ 完了済みを隠す';
+}
+
 function render() {
   const { bannerText, tasks } = parseGoalsMd(currentMdText);
   document.getElementById('goal-banner').textContent = `🎯 ${bannerText}`;
 
-  // グループ分け
-  const groups = {
-    event: [], // 当日開催イベント(4)
-    0: [],     // Daily
-    1: [],     // 隔日
-    2: [],     // 隔週
-    3: [],     // 中長期
-    4: []      // その他イベント（非開催日）
-  };
-
+  const groups = { event: [], 0: [], 1: [], 2: [], 3: [], 4: [] };
   tasks.forEach(t => {
     if (t.priority === 4 && isEventToday(t)) {
       groups.event.push(t);
@@ -247,12 +270,14 @@ function render() {
     }
   });
 
-  // Daily進捗計算
+  // Daily進捗バー更新
   const dailyTotal = groups[0].length;
   const dailyDone = groups[0].filter(t => isTaskDoneNow(t)).length;
   const percent = dailyTotal === 0 ? 0 : Math.round((dailyDone / dailyTotal) * 100);
   document.getElementById('daily-progress-fill').style.width = `${percent}%`;
   document.getElementById('daily-progress-text').textContent = `${dailyDone}/${dailyTotal}`;
+
+  renderFilterBar(groups);
 
   const container = document.getElementById('task-sections');
   container.innerHTML = '';
@@ -266,62 +291,153 @@ function render() {
     { key: 4, title: '定期イベント（予定日外）', badge: '優先度 4', cls: 'p-4' }
   ];
 
+  let renderedCount = 0;
+
   sectionDefs.forEach(sec => {
-    const list = groups[sec.key];
-    if (list.length === 0) return;
+    if (state.activeFilter !== 'all' && String(sec.key) !== state.activeFilter) return;
+
+    const allInSec = groups[sec.key];
+    if (allInSec.length === 0) return;
+
+    const visibleInSec = state.hideCompleted
+      ? allInSec.filter(t => !isTaskDoneNow(t))
+      : allInSec;
+
+    if (visibleInSec.length === 0) return;
+    renderedCount++;
+
+    const doneInSec = allInSec.filter(t => isTaskDoneNow(t)).length;
+    const secKey = `sec::${sec.key}`;
+    const isSecCollapsed = !!state.collapsed[secKey];
 
     const secEl = document.createElement('section');
-    secEl.className = sec.cls;
-    secEl.innerHTML = `
-      <div class="section-header">
-        <div class="section-title">
-          <span>${sec.title}</span>
-          <span class="section-badge">${sec.badge}</span>
-        </div>
+    secEl.className = `priority-section ${sec.cls}` + (isSecCollapsed ? ' collapsed' : '');
+
+    // 第1階層ヘッダー
+    const secHeader = document.createElement('div');
+    secHeader.className = 'section-header';
+    secHeader.innerHTML = `
+      <div class="section-title">
+        <span class="arrow-icon">▼</span>
+        <span>${sec.title}</span>
+        <span class="section-badge">${sec.badge}</span>
+      </div>
+      <div class="section-right">
+        <span class="section-count">${doneInSec} / ${allInSec.length}</span>
       </div>
     `;
+    secHeader.onclick = () => {
+      state.collapsed[secKey] = !state.collapsed[secKey];
+      saveState();
+      secEl.classList.toggle('collapsed');
+    };
+    secEl.appendChild(secHeader);
 
-    list.forEach(task => {
-      const done = isTaskDoneNow(task);
-      const card = document.createElement('div');
-      card.className = 'task-card' + (done ? ' done' : '') + (sec.key === 'event' && !done ? ' event-active' : '');
+    // 第2階層：教科ごとにまとめる
+    const secBody = document.createElement('div');
+    secBody.className = 'section-body';
 
-      const checkBtn = document.createElement('button');
-      checkBtn.className = 'check-btn';
-      checkBtn.textContent = done ? '✓' : '';
-      checkBtn.onclick = () => onToggleTask(task, sec.key === 'event');
-
-      const body = document.createElement('div');
-      body.className = 'task-body';
-      const note = getStatusNote(task);
-      const eventBadge = sec.key === 'event' ? `<span class="event-tag">🔥 本日開催日！</span>` : '';
-
-      body.innerHTML = `
-        <div class="task-meta">
-          <span class="cat-tag">${escapeHtml(task.category)}</span>
-          ${eventBadge}
-          ${note ? `<span class="status-tag">${note}</span>` : ''}
-        </div>
-        <div class="task-title">${escapeHtml(task.text)}</div>
-      `;
-
-      card.appendChild(checkBtn);
-      card.appendChild(body);
-
-      // 中長期目標(3)には「今日進めた！」ボタンをつける
-      if (task.priority === 3 && !done) {
-        const stepBtn = document.createElement('button');
-        stepBtn.className = 'progress-step-btn';
-        stepBtn.textContent = '+1 進捗';
-        stepBtn.onclick = () => onProgressLongTerm(task);
-        card.appendChild(stepBtn);
-      }
-
-      secEl.appendChild(card);
+    const catMap = new Map();
+    visibleInSec.forEach(t => {
+      if (!catMap.has(t.category)) catMap.set(t.category, []);
+      catMap.get(t.category).push(t);
     });
 
+    catMap.forEach((catTasks, catName) => {
+      // そのセクション＆教科での全体完了数を計算
+      const allCatTasks = allInSec.filter(t => t.category === catName);
+      const doneCatCount = allCatTasks.filter(t => isTaskDoneNow(t)).length;
+      const isCatAllDone = doneCatCount === allCatTasks.length;
+
+      const catKey = `cat::${sec.key}::${catName}`;
+      const isCatCollapsed = !!state.collapsed[catKey];
+      const icon = CATEGORY_ICONS[catName] || '📁';
+
+      const catGroup = document.createElement('div');
+      catGroup.className = 'category-group' + (isCatAllDone ? ' all-done' : '') + (isCatCollapsed ? ' collapsed' : '');
+
+      const catHeader = document.createElement('div');
+      catHeader.className = 'category-header';
+      catHeader.innerHTML = `
+        <div class="category-name">
+          <span>${icon}</span>
+          <span>${escapeHtml(catName)}</span>
+        </div>
+        <span class="cat-progress">${isCatAllDone ? '✓ 完了' : `${doneCatCount} / ${allCatTasks.length}`}</span>
+      `;
+      catHeader.onclick = () => {
+        state.collapsed[catKey] = !state.collapsed[catKey];
+        saveState();
+        catGroup.classList.toggle('collapsed');
+      };
+      catGroup.appendChild(catHeader);
+
+      const tasksWrap = document.createElement('div');
+      tasksWrap.className = 'category-tasks';
+
+      // 第3階層：タスクカード
+      catTasks.forEach(task => {
+        const done = isTaskDoneNow(task);
+        const card = document.createElement('div');
+        card.className = 'task-card'
+          + (task.isSubtask ? ' subtask' : '')
+          + (done ? ' done' : '')
+          + (sec.key === 'event' && !done ? ' event-active' : '');
+
+        const checkBtn = document.createElement('button');
+        checkBtn.className = 'check-btn';
+        checkBtn.textContent = done ? '✓' : '';
+        checkBtn.onclick = () => onToggleTask(task, sec.key === 'event');
+
+        const body = document.createElement('div');
+        body.className = 'task-body';
+        const note = getStatusNote(task);
+        const eventBadge = sec.key === 'event' ? `<span class="event-tag">🔥 本日開催日！</span>` : '';
+
+        body.innerHTML = `
+          ${(note || eventBadge) ? `<div class="task-meta">${eventBadge}${note ? `<span class="status-tag">${note}</span>` : ''}</div>` : ''}
+          <div class="task-title">${escapeHtml(task.text)}</div>
+        `;
+
+        card.appendChild(checkBtn);
+        card.appendChild(body);
+
+        if (task.priority === 3 && !done) {
+          const stepBtn = document.createElement('button');
+          stepBtn.className = 'progress-step-btn';
+          stepBtn.textContent = '+1 進捗';
+          stepBtn.onclick = () => onProgressLongTerm(task);
+          card.appendChild(stepBtn);
+        }
+
+        tasksWrap.appendChild(card);
+      });
+
+      catGroup.appendChild(tasksWrap);
+      secBody.appendChild(catGroup);
+    });
+
+    secEl.appendChild(secBody);
     container.appendChild(secEl);
   });
+
+  if (renderedCount === 0) {
+    container.innerHTML = `<div class="empty-msg">🎉 表示中のタスクはすべて完了しています！</div>`;
+  }
+}
+
+function toggleHideCompleted() {
+  state.hideCompleted = !state.hideCompleted;
+  saveState();
+  render();
+}
+
+function toggleAllCollapse() {
+  const keys = ['event', 0, 1, 2, 3, 4].map(k => `sec::${k}`);
+  const anyOpen = keys.some(k => !state.collapsed[k]);
+  keys.forEach(k => { state.collapsed[k] = anyOpen; });
+  saveState();
+  render();
 }
 
 function onToggleTask(task, isTodayEvent) {
@@ -333,35 +449,25 @@ function onToggleTask(task, isTodayEvent) {
     record.donePermanent = !wasDone;
     if (!wasDone) record.lastDoneDate = todayStr;
   } else {
-    if (wasDone) {
-      record.lastDoneDate = '';
-    } else {
-      record.lastDoneDate = todayStr;
-    }
+    record.lastDoneDate = wasDone ? '' : todayStr;
   }
 
   state.tasks[task.id] = record;
   saveState();
 
-  if (!wasDone) {
-    playSound('check');
-  }
-
+  if (!wasDone) playSound('check');
   render();
 
-  // ご褒美判定①：本日開催イベント(OMC/ABC)参加チェック
   if (!wasDone && isTodayEvent) {
     giveReward('コンテスト参戦！', `「${task.text}」を達成しました！素晴らしい挑戦です！`, 40);
     return;
   }
 
-  // ご褒美判定②：中長期目標の完全達成
   if (!wasDone && task.priority === 3) {
     giveReward('中長期目標クリア！', `「${task.text}」をやり遂げました！`, 60);
     return;
   }
 
-  // ご褒美判定③：Dailyタスク(0)をすべて完了
   if (!wasDone && task.priority === 0) {
     const { tasks } = parseGoalsMd(currentMdText);
     const dailies = tasks.filter(t => t.priority === 0);
@@ -396,7 +502,6 @@ function giveReward(title, desc, gemAmount) {
   saveState();
   updateHeaderStats();
 
-  // アニメーションリセット
   const chest = document.getElementById('chest-emoji');
   const burst = document.getElementById('gem-burst');
   chest.style.animation = 'none';
@@ -429,7 +534,6 @@ function toggleSound() {
   updateHeaderStats();
 }
 
-// 予定モーダル
 function openScheduleModal() {
   document.getElementById('omc-date-input').value = state.omcDate || '';
   document.getElementById('abc-date-input').value = state.abcDate || '';
@@ -446,12 +550,12 @@ function saveSchedule() {
   render();
 }
 
-// MD編集モーダル
 function openEditorModal() {
   document.getElementById('md-editor-textarea').value = currentMdText;
   document.getElementById('editor-modal').classList.remove('hidden');
 }
 function closeEditorModal() {
+  document.getElementById('editor-modal').classList.remove('hidden');
   document.getElementById('editor-modal').classList.add('hidden');
 }
 function saveEditor() {
@@ -474,7 +578,6 @@ function escapeHtml(str) {
 
 initApp();
 
-// Service Worker登録
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
