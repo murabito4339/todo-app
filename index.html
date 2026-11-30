@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#58CC02">
+  <title>Study Quest</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Duolingo風ステータスバー -->
+  <header class="top-bar">
+    <div class="stats-row">
+      <div class="stat-pill streak" title="Daily連続達成日数">
+        <span>🔥</span>
+        <span id="streak-count">0</span>
+      </div>
+      <div class="stat-pill gems" title="獲得ジェム">
+        <span>💎</span>
+        <span id="gem-count">0</span>
+      </div>
+      <div class="action-buttons">
+        <button class="duo-btn icon-btn" onclick="toggleSound()" id="sound-btn" title="効果音">🔊</button>
+        <button class="duo-btn small-btn blue" onclick="openScheduleModal()">📅 予定</button>
+        <button class="duo-btn small-btn gray" onclick="openEditorModal()">📝 MD</button>
+      </div>
+    </div>
+
+    <!-- Daily進捗バー -->
+    <div class="progress-wrapper">
+      <div class="progress-track">
+        <div class="progress-fill" id="daily-progress-fill">
+          <div class="progress-shine"></div>
+        </div>
+      </div>
+      <span class="progress-label" id="daily-progress-text">0/0</span>
+    </div>
+  </header>
+
+  <main id="app-container">
+    <div id="goal-banner" class="goal-banner"></div>
+    <div id="task-sections"></div>
+  </main>
+
+  <!-- ご褒美宝箱モーダル -->
+  <div id="reward-modal" class="modal-overlay hidden">
+    <div class="modal-card reward-card">
+      <div class="chest-stage">
+        <div id="chest-emoji" class="chest-emoji">🧰</div>
+        <div id="gem-burst" class="gem-burst">💎✨</div>
+      </div>
+      <h2 id="reward-title" class="reward-title">Daily クリア！</h2>
+      <p id="reward-desc" class="reward-desc">今日の必須タスクをすべて終えました！</p>
+      <div class="reward-amount">+<span id="reward-gems">50</span> 💎</div>
+      <button class="duo-btn large-btn green" onclick="closeRewardModal()">つづける</button>
+    </div>
+  </div>
+
+  <!-- コンテスト予定日設定モーダル -->
+  <div id="schedule-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>📅 コンテスト開催日設定</h2>
+      <p class="modal-sub">設定した当日になると、最優先ミッションとして表示され、参加すると特別宝箱がもらえます！</p>
+      <div class="form-group">
+        <label>次回 OMC 開催日</label>
+        <input type="date" id="omc-date-input">
+      </div>
+      <div class="form-group">
+        <label>次回 ABC 開催日（未指定なら毎週土曜）</label>
+        <input type="date" id="abc-date-input">
+      </div>
+      <div class="modal-actions">
+        <button class="duo-btn small-btn gray" onclick="closeScheduleModal()">とじる</button>
+        <button class="duo-btn small-btn green" onclick="saveSchedule()">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- goals.md 編集モーダル -->
+  <div id="editor-modal" class="modal-overlay hidden">
+    <div class="modal-card full-card">
+      <div class="editor-header">
+        <h2>📝 目標リスト編集</h2>
+        <button class="duo-btn small-btn blue" onclick="reloadFromExternalMd()">goals.mdを再読込</button>
+      </div>
+      <textarea id="md-editor-textarea"></textarea>
+      <div class="modal-actions">
+        <button class="duo-btn small-btn gray" onclick="closeEditorModal()">キャンセル</button>
+        <button class="duo-btn small-btn green" onclick="saveEditor()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
