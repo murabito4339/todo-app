@@ -7,6 +7,7 @@
   <title>Study Quest</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
@@ -28,9 +29,14 @@
           <span id="gem-icon"></span>
           <span id="gem-count">0</span>
         </div>
+        <div class="stat-pill freeze hidden" id="freeze-stat-pill" onclick="openSettingsModal()" title="ストリークフリーズ保有数">
+          <span id="freeze-icon"></span>
+          <span id="freeze-count">0</span>
+        </div>
       </div>
       <div class="action-buttons">
         <button class="duo-btn icon-btn" onclick="toggleSound()" id="sound-btn" title="効果音"></button>
+        <button class="duo-btn icon-btn" onclick="openSettingsModal()" id="settings-btn" title="設定・ショップ"></button>
         <button class="duo-btn small-btn blue btn-with-icon" onclick="openScheduleModal()">
           <span id="schedule-btn-icon"></span><span>予定</span>
         </button>
@@ -54,6 +60,7 @@
   <main id="app-container">
     <div id="goal-banner" class="goal-banner"></div>
     <div id="today-event-banner"></div>
+    <div id="md-update-banner"></div>
 
     <!-- 表示切替サブコントロール -->
     <div class="controls-area">
@@ -91,17 +98,23 @@
   </div>
 
   <!-- コンテスト予定日設定モーダル -->
-  <div id="schedule-modal" class="modal-overlay hidden">
+  <div id="schedule-modal" class="modal-overlay hidden" onclick="if (event.target === this) closeScheduleModal()">
     <div class="modal-card">
       <h2 class="modal-heading"><span id="modal-cal-icon"></span> コンテスト開催日設定</h2>
       <p class="modal-sub">設定した当日になると最優先ミッションとして表示され、参加すると特別宝箱が開きます！</p>
       <div class="form-group">
         <label>次回 OMC 開催日</label>
-        <input type="date" id="omc-date-input">
+        <div class="date-input-row">
+          <input type="date" id="omc-date-input">
+          <button type="button" class="duo-btn small-btn gray" onclick="clearScheduleInput('omc-date-input')">クリア</button>
+        </div>
       </div>
       <div class="form-group">
         <label>次回 ABC 開催日（未指定なら毎週土曜）</label>
-        <input type="date" id="abc-date-input">
+        <div class="date-input-row">
+          <input type="date" id="abc-date-input">
+          <button type="button" class="duo-btn small-btn gray" onclick="clearScheduleInput('abc-date-input')">クリア</button>
+        </div>
       </div>
       <div class="modal-actions">
         <button class="duo-btn small-btn gray" onclick="closeScheduleModal()">とじる</button>
@@ -121,6 +134,52 @@
       <div class="modal-actions">
         <button class="duo-btn small-btn gray" onclick="closeEditorModal()">キャンセル</button>
         <button class="duo-btn small-btn green" onclick="saveEditor()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 設定・Gemショップ・バックアップモーダル -->
+  <div id="settings-modal" class="modal-overlay hidden" onclick="if (event.target === this) closeSettingsModal()">
+    <div class="modal-card">
+      <h2 class="modal-heading"><span id="modal-settings-icon"></span> 設定・ショップ</h2>
+
+      <div class="settings-section">
+        <div class="settings-title">Gem ショップ</div>
+        <div class="shop-card">
+          <div class="shop-item-info">
+            <div class="shop-item-title"><span id="shop-freeze-icon"></span> ストリークフリーズ</div>
+            <div class="shop-item-desc">1日未達でも自動で消費し、連続達成を守ります（保有: <strong id="shop-freeze-owned">0</strong> 個）</div>
+          </div>
+          <button type="button" class="duo-btn small-btn blue btn-with-icon" id="buy-freeze-btn" onclick="buyStreakFreeze()">
+            <span id="shop-gem-icon"></span><span>50</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <label class="settings-title" for="reset-hour-select">1日の切り替え時刻</label>
+        <p class="settings-help">深夜の勉強が翌日扱いにならないよう、日付が切り替わる時刻を選べます。</p>
+        <select id="reset-hour-select" class="settings-select" onchange="changeDayResetHour(this.value)">
+          <option value="0">午前 0:00（標準）</option>
+          <option value="2">午前 2:00</option>
+          <option value="3">午前 3:00</option>
+          <option value="4">午前 4:00（夜更かし対応）</option>
+          <option value="5">午前 5:00</option>
+        </select>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-title">データバックアップ</div>
+        <p class="settings-help">端末変更やデータ削除に備えて、進捗とMarkdownをJSON保存・復元できます。</p>
+        <div class="backup-actions">
+          <button type="button" class="duo-btn small-btn blue btn-with-icon" id="export-backup-btn" onclick="exportBackupData()"></button>
+          <button type="button" class="duo-btn small-btn gray btn-with-icon" id="import-backup-btn" onclick="document.getElementById('import-backup-input').click()"></button>
+          <input type="file" id="import-backup-input" accept="application/json,.json" class="hidden-file-input" onchange="importBackupData(event)">
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="duo-btn small-btn green" onclick="closeSettingsModal()">とじる</button>
       </div>
     </div>
   </div>

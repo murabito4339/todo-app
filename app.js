@@ -1,12 +1,17 @@
 const STATE_KEY = 'study_quest_state_v1';
 const MD_CACHE_KEY = 'study_quest_md_v1';
+const FREEZE_COST = 50;
+const MODAL_IDS = ['reward-modal', 'schedule-modal', 'editor-modal', 'settings-modal'];
 
 let state = {
   gems: 0,
   streak: 0,
+  streakFreezes: 0,
   lastStreakDate: '',
   dailyRewardDate: '',
+  dayResetHour: 4,
   soundEnabled: true,
+  isCustomMd: false,
   omcDate: '',
   abcDate: '',
   activeFilter: '0',
@@ -18,7 +23,10 @@ let state = {
 let currentMdText = '';
 let currentVisibleCatKeys = [];
 let pendingRewardGems = 0;
+let pendingRewardBaseGems = 0;
 let countInterval = null;
+let lastRenderedDate = '';
+let pendingRemoteMdText = '';
 
 // 教科アイコン名マッピング（自作SVG）
 const CATEGORY_ICON_MAP = {
@@ -35,7 +43,19 @@ const CATEGORY_ICON_MAP = {
 
 function getTodayStr(offsetDays = 0) {
   const d = new Date();
+  const resetHour = Number.isFinite(Number(state.dayResetHour)) ? Number(state.dayResetHour) : 4;
+  d.setHours(d.getHours() - resetHour);
   d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getNextSaturdayStr(baseDateStr) {
+  const d = new Date(baseDateStr + 'T00:00:00');
+  const diffToSat = (6 - d.getDay() + 7) % 7 || 7;
+  d.setDate(d.getDate() + diffToSat);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
@@ -321,12 +341,30 @@ function fxLoop() {
    ============================== */
 function loadState() {
   const saved = localStorage.getItem(STATE_KEY);
-  if (saved) state = { ...state, ...JSON.parse(saved) };
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed === 'object') {
+        state = { ...state, ...parsed };
+      }
+    } catch (e) {
+      console.warn('Failed to parse saved state:', e);
+    }
+  }
   if (state.activeFilter === 'event') state.activeFilter = '4';
+  if (!Number.isFinite(Number(state.dayResetHour))) state.dayResetHour = 4;
+  if (!Number.isFinite(Number(state.streakFreezes))) state.streakFreezes = 0;
   const today = getTodayStr();
   const yesterday = getTodayStr(-1);
-  if (state.lastStreakDate && state.lastStreakDate !== today && state.lastStreakDate !== yesterday) {
-    state.streak = 0;
+  const missedGap = diffDays(state.lastStreakDate, today);
+  if (state.lastStreakDate && missedGap > 1) {
+    const neededFreezes = missedGap - 1;
+    if (state.streak > 0 && state.streakFreezes >= neededFreezes) {
+      state.streakFreezes -= neededFreezes;
+      state.lastStreakDate = yesterday;
+    } else {
+      state.streak = 0;
+    }
     saveState();
   }
 }
@@ -337,12 +375,19 @@ function saveState() {
 
 function initStaticIcons() {
   document.getElementById('gem-icon').innerHTML = getIcon('gem', 'md');
+  document.getElementById('freeze-icon').innerHTML = getIcon('shield', 'sm');
+  document.getElementById('settings-btn').innerHTML = getIcon('settings', 'sm');
   document.getElementById('schedule-btn-icon').innerHTML = getIcon('calendar', 'sm');
   document.getElementById('editor-btn-icon').innerHTML = getIcon('edit', 'sm');
   document.getElementById('reward-gem-hero').innerHTML = getIcon('gem', 'xl');
   document.getElementById('reward-counter-icon').innerHTML = getIcon('gem');
   document.getElementById('modal-cal-icon').innerHTML = getIcon('calendar', 'md');
   document.getElementById('modal-edit-icon').innerHTML = getIcon('edit', 'md');
+  document.getElementById('modal-settings-icon').innerHTML = getIcon('settings', 'md');
+  document.getElementById('shop-freeze-icon').innerHTML = getIcon('shield', 'md');
+  document.getElementById('shop-gem-icon').innerHTML = getIcon('gem', 'sm');
+  document.getElementById('export-backup-btn').innerHTML = `${getIcon('download', 'sm')}<span>JSONエクスポート</span>`;
+  document.getElementById('import-backup-btn').innerHTML = `${getIcon('upload', 'sm')}<span>JSONインポート</span>`;
   document.getElementById('collapse-all-btn').innerHTML = `${getIcon('folder', 'sm')} <span>すべて開閉</span>`;
 }
 
@@ -350,11 +395,13 @@ async function initApp() {
   loadState();
   initStaticIcons();
   updateHeaderStats();
+  lastRenderedDate = getTodayStr();
 
   const cachedMd = localStorage.getItem(MD_CACHE_KEY);
   if (cachedMd) {
     currentMdText = cachedMd;
     render();
+    checkExternalMdUpdate(true);
   } else {
     await fetchExternalMd();
   }
@@ -362,9 +409,10 @@ async function initApp() {
 
 async function fetchExternalMd() {
   try {
-    const res = await fetch('./goals.md?t=' + Date.now());
+    const res = await fetch('./goals.md', { cache: 'no-store' });
     if (!res.ok) throw new Error('goals.md not found');
     currentMdText = await res.text();
+    pendingRemoteMdText = '';
     localStorage.setItem(MD_CACHE_KEY, currentMdText);
     render();
   } catch (err) {
@@ -373,11 +421,49 @@ async function fetchExternalMd() {
   }
 }
 
+async function checkExternalMdUpdate(autoApplyIfNotCustom = true) {
+  try {
+    const res = await fetch('./goals.md', { cache: 'no-store' });
+    if (!res.ok) return;
+    const remoteText = await res.text();
+    if (remoteText === currentMdText) {
+      pendingRemoteMdText = '';
+      renderMdUpdateBanner();
+      return;
+    }
+    if (autoApplyIfNotCustom && !state.isCustomMd) {
+      currentMdText = remoteText;
+      pendingRemoteMdText = '';
+      localStorage.setItem(MD_CACHE_KEY, currentMdText);
+      render();
+    } else {
+      pendingRemoteMdText = remoteText;
+      renderMdUpdateBanner();
+    }
+  } catch (e) {}
+}
+
+function applyPendingRemoteMd() {
+  if (!pendingRemoteMdText) return;
+  currentMdText = pendingRemoteMdText;
+  pendingRemoteMdText = '';
+  state.isCustomMd = false;
+  localStorage.setItem(MD_CACHE_KEY, currentMdText);
+  saveState();
+  render();
+}
+
+function dismissPendingRemoteMd() {
+  pendingRemoteMdText = '';
+  renderMdUpdateBanner();
+}
+
 function parseGoalsMd(mdText) {
   const lines = mdText.split('\n');
   let bannerText = '目標に向かって進もう！';
   let currentCategory = 'その他';
   let lastParentPriority = 0;
+  let lastParentBody = '';
   const parsedTasks = [];
 
   lines.forEach((rawLine) => {
@@ -396,24 +482,43 @@ function parseGoalsMd(mdText) {
     const taskMatch = rawLine.match(/^(\s*)-\s\[( |x|X)\]\s(.*)$/);
     if (taskMatch) {
       const isSubtask = taskMatch[1].length >= 2;
+      const mdChecked = taskMatch[2].toLowerCase() === 'x';
       let body = taskMatch[3].trim();
       let priority = isSubtask ? lastParentPriority : 0;
 
-      const pMatch = body.match(/^(.*?)([。．\)\）\s])([0-4])$/);
-      if (pMatch) {
-        priority = parseInt(pMatch[3], 10);
-        const sep = pMatch[2].trim();
-        body = (pMatch[1] + sep).trim();
+      const tagMatch = body.match(/^(.*?)\s*\[p([0-4])\]$/i);
+      if (tagMatch) {
+        priority = parseInt(tagMatch[2], 10);
+        body = tagMatch[1].trim();
+      } else {
+        const pMatch = body.match(/^(.*?)([。．\)\）\s])([0-4])$/);
+        if (pMatch) {
+          priority = parseInt(pMatch[3], 10);
+          const sep = pMatch[2].trim();
+          body = (pMatch[1] + sep).trim();
+        }
       }
 
-      if (!isSubtask) lastParentPriority = priority;
+      if (!isSubtask) {
+        lastParentPriority = priority;
+        lastParentBody = body;
+      }
+
+      const legacyId = `${currentCategory}::${body}`;
+      const id = (isSubtask && lastParentBody)
+        ? `${currentCategory}::${lastParentBody}::${body}`
+        : legacyId;
+      if (id !== legacyId && !state.tasks[id] && state.tasks[legacyId]) {
+        state.tasks[id] = { ...state.tasks[legacyId] };
+      }
 
       parsedTasks.push({
-        id: `${currentCategory}::${body}`,
+        id,
         category: currentCategory,
         text: body,
         priority,
-        isSubtask
+        isSubtask,
+        mdChecked
       });
     }
   });
@@ -424,7 +529,7 @@ function parseGoalsMd(mdText) {
 function isEventToday(task) {
   if (task.priority !== 4) return false;
   const todayStr = getTodayStr();
-  const dayOfWeek = new Date().getDay();
+  const dayOfWeek = new Date(todayStr + 'T00:00:00').getDay();
   const upper = task.text.toUpperCase();
 
   if (upper.includes('OMC')) return state.omcDate === todayStr;
@@ -434,6 +539,7 @@ function isEventToday(task) {
 
 function isTaskDoneNow(task) {
   const record = state.tasks[task.id] || {};
+  if (task.mdChecked && !record.mdUnchecked) return true;
   const todayStr = getTodayStr();
   const diff = diffDays(record.lastDoneDate, todayStr);
 
@@ -447,6 +553,9 @@ function isTaskDoneNow(task) {
 function getStatusNoteHtml(task) {
   const record = state.tasks[task.id] || {};
   const todayStr = getTodayStr();
+  if (task.mdChecked && !record.mdUnchecked) {
+    return `${getIcon('checkBadge', 'sm')} <span>goals.mdで完了済み</span>`;
+  }
   if (task.priority === 1 && record.lastDoneDate) {
     const d = diffDays(record.lastDoneDate, todayStr);
     if (d === 0) return `${getIcon('checkBadge', 'sm')} <span>今日完了（次は明後日）</span>`;
@@ -461,6 +570,23 @@ function getStatusNoteHtml(task) {
     return steps > 0
       ? `${getIcon('chart', 'sm')} <span>進捗回数: ${steps}回</span>`
       : `${getIcon('sprout', 'sm')} <span>未着手</span>`;
+  }
+  if (task.priority === 4 && !isEventToday(task)) {
+    const upper = task.text.toUpperCase();
+    if (upper.includes('OMC')) {
+      const d = diffDays(todayStr, state.omcDate);
+      return (state.omcDate && d > 0)
+        ? `${getIcon('calendar', 'sm')} <span>次回予定: ${state.omcDate}（あと${d}日）</span>`
+        : `${getIcon('calendar', 'sm')} <span>予定日未設定</span>`;
+    }
+    if (upper.includes('ABC')) {
+      const targetDate = (state.abcDate && diffDays(todayStr, state.abcDate) > 0)
+        ? state.abcDate
+        : getNextSaturdayStr(todayStr);
+      const d = diffDays(todayStr, targetDate);
+      const label = state.abcDate && diffDays(todayStr, state.abcDate) > 0 ? '次回予定' : '次回(土曜自動)';
+      return `${getIcon('calendar', 'sm')} <span>${label}: ${targetDate}（あと${d}日）</span>`;
+    }
   }
   return '';
 }
@@ -525,7 +651,29 @@ function renderNavigationBar(groups) {
   hideBtn.innerHTML = `${getIcon('eye', 'sm')} <span>${state.hideCompleted ? '完了済みを非表示中' : '完了済みを隠す'}</span>`;
 }
 
+function renderMdUpdateBanner() {
+  const el = document.getElementById('md-update-banner');
+  if (!el) return;
+  if (!pendingRemoteMdText) {
+    el.innerHTML = '';
+    return;
+  }
+  el.innerHTML = `
+    <div class="md-update-alert">
+      <span class="md-update-alert-left">
+        ${getIcon('refresh', 'sm')}
+        <span>最新の goals.md があります（編集中データあり）</span>
+      </span>
+      <div class="md-update-alert-actions">
+        <button type="button" class="duo-btn small-btn blue" onclick="applyPendingRemoteMd()">反映</button>
+        <button type="button" class="duo-btn small-btn gray" onclick="dismissPendingRemoteMd()">閉じる</button>
+      </div>
+    </div>
+  `;
+}
+
 function render() {
+  lastRenderedDate = getTodayStr();
   const { bannerText, tasks } = parseGoalsMd(currentMdText);
   document.getElementById('goal-banner').innerHTML = `${getIcon('target', 'lg')} <span>${escapeHtml(bannerText)}</span>`;
 
@@ -560,6 +708,7 @@ function render() {
   } else {
     alertEl.innerHTML = '';
   }
+  renderMdUpdateBanner();
 
   const container = document.getElementById('task-sections');
   container.innerHTML = '';
@@ -770,6 +919,10 @@ function onToggleTask(task, isTodayEvent, cardEl) {
   const record = state.tasks[task.id] || {};
   const wasDone = isTaskDoneNow(task);
 
+  if (task.mdChecked) {
+    record.mdUnchecked = wasDone;
+  }
+
   if (task.priority === 3) {
     record.donePermanent = !wasDone;
     if (!wasDone) record.lastDoneDate = todayStr;
@@ -791,11 +944,21 @@ function onToggleTask(task, isTodayEvent, cardEl) {
   render();
 
   if (!wasDone && isTodayEvent) {
-    giveReward('コンテスト参戦！', `「${task.text}」を達成！最高の挑戦です！`, 40, 'ruby');
+    if (record.lastEventRewardDate !== todayStr) {
+      record.lastEventRewardDate = todayStr;
+      state.tasks[task.id] = record;
+      saveState();
+      giveReward('コンテスト参戦！', `「${task.text}」を達成！最高の挑戦です！`, 40, 'ruby');
+    }
     return;
   }
   if (!wasDone && task.priority === 3) {
-    giveReward('中長期目標クリア！', `「${task.text}」をやり遂げました！`, 60, 'sapphire');
+    if (!record.rewardedPermanent) {
+      record.rewardedPermanent = true;
+      state.tasks[task.id] = record;
+      saveState();
+      giveReward('中長期目標クリア！', `「${task.text}」をやり遂げました！`, 60, 'sapphire');
+    }
     return;
   }
   if (!wasDone && task.priority === 0) {
@@ -831,7 +994,14 @@ function onProgressLongTerm(task) {
    リッチ宝箱＆Gem受け取り演出
    ============================== */
 function giveReward(title, desc, gemAmount, chestVariant = 'gold') {
+  if (pendingRewardGems > 0) {
+    document.getElementById('gem-count').textContent = state.gems;
+  }
+  pendingRewardBaseGems = state.gems;
   pendingRewardGems = gemAmount;
+  state.gems += gemAmount;
+  saveState();
+  document.getElementById('gem-count').textContent = pendingRewardBaseGems;
   clearInterval(countInterval);
 
   const chestBox = document.getElementById('chest-container');
@@ -845,7 +1015,7 @@ function giveReward(title, desc, gemAmount, chestVariant = 'gold') {
 
   document.getElementById('reward-title').textContent = title;
   document.getElementById('reward-desc').textContent = desc;
-  document.getElementById('reward-modal').classList.remove('hidden');
+  openModalEl('reward-modal');
 
   playSound('shake');
 
@@ -880,11 +1050,12 @@ function tapChest() {
   playSound('check');
 }
 
-function claimReward() {
+function claimReward(fromPopstate = false) {
   clearInterval(countInterval);
   const amount = pendingRewardGems;
+  const startGems = pendingRewardBaseGems;
   if (amount <= 0) {
-    document.getElementById('reward-modal').classList.add('hidden');
+    closeModalEl('reward-modal', fromPopstate);
     return;
   }
   pendingRewardGems = 0;
@@ -892,13 +1063,10 @@ function claimReward() {
   const heroRect = document.getElementById('reward-counter-icon').getBoundingClientRect();
   const targetRect = document.getElementById('gem-icon').getBoundingClientRect();
 
-  document.getElementById('reward-modal').classList.add('hidden');
+  closeModalEl('reward-modal', fromPopstate);
 
   const flyCount = Math.min(8, Math.max(4, Math.floor(amount / 6)));
-  const startGems = state.gems;
   const endGems = startGems + amount;
-  state.gems = endGems;
-  saveState();
 
   const gemCountEl = document.getElementById('gem-count');
   const gemPill = document.getElementById('gem-stat-pill');
@@ -927,7 +1095,14 @@ function claimReward() {
 function updateHeaderStats() {
   document.getElementById('streak-icon').innerHTML = getIcon(state.streak > 0 ? 'flame' : 'flameOff', 'md');
   document.getElementById('streak-count').textContent = state.streak;
-  document.getElementById('gem-count').textContent = state.gems;
+  document.getElementById('gem-count').textContent = pendingRewardGems > 0 ? pendingRewardBaseGems : state.gems;
+  const freezePill = document.getElementById('freeze-stat-pill');
+  if (state.streakFreezes > 0) {
+    freezePill.classList.remove('hidden');
+    document.getElementById('freeze-count').textContent = state.streakFreezes;
+  } else {
+    freezePill.classList.add('hidden');
+  }
   document.getElementById('sound-btn').innerHTML = getIcon(state.soundEnabled ? 'soundOn' : 'soundOff', 'sm');
 }
 
@@ -937,13 +1112,39 @@ function toggleSound() {
   updateHeaderStats();
 }
 
+function hasOpenModal() {
+  return MODAL_IDS.some(id => !document.getElementById(id).classList.contains('hidden'));
+}
+
+function openModalEl(id) {
+  const el = document.getElementById(id);
+  if (!el.classList.contains('hidden')) return;
+  const anyAlreadyOpen = hasOpenModal();
+  el.classList.remove('hidden');
+  if (!anyAlreadyOpen) {
+    history.pushState({ sqModal: true }, '');
+  }
+}
+
+function closeModalEl(id, fromPopstate = false) {
+  const el = document.getElementById(id);
+  if (el.classList.contains('hidden')) return;
+  el.classList.add('hidden');
+  if (!fromPopstate && !hasOpenModal() && history.state && history.state.sqModal) {
+    history.back();
+  }
+}
+
 function openScheduleModal() {
   document.getElementById('omc-date-input').value = state.omcDate || '';
   document.getElementById('abc-date-input').value = state.abcDate || '';
-  document.getElementById('schedule-modal').classList.remove('hidden');
+  openModalEl('schedule-modal');
 }
-function closeScheduleModal() {
-  document.getElementById('schedule-modal').classList.add('hidden');
+function closeScheduleModal(fromPopstate = false) {
+  closeModalEl('schedule-modal', fromPopstate);
+}
+function clearScheduleInput(inputId) {
+  document.getElementById(inputId).value = '';
 }
 function saveSchedule() {
   state.omcDate = document.getElementById('omc-date-input').value;
@@ -955,22 +1156,132 @@ function saveSchedule() {
 
 function openEditorModal() {
   document.getElementById('md-editor-textarea').value = currentMdText;
-  document.getElementById('editor-modal').classList.remove('hidden');
+  openModalEl('editor-modal');
 }
-function closeEditorModal() {
-  document.getElementById('editor-modal').classList.add('hidden');
+function closeEditorModal(fromPopstate = false) {
+  closeModalEl('editor-modal', fromPopstate);
 }
 function saveEditor() {
   currentMdText = document.getElementById('md-editor-textarea').value;
+  state.isCustomMd = true;
   localStorage.setItem(MD_CACHE_KEY, currentMdText);
+  saveState();
   closeEditorModal();
   render();
 }
 async function reloadFromExternalMd() {
   if (!confirm('GitHub等の元の goals.md を再読み込みして上書きしますか？')) return;
+  state.isCustomMd = false;
+  saveState();
   await fetchExternalMd();
   document.getElementById('md-editor-textarea').value = currentMdText;
 }
+
+function openSettingsModal() {
+  renderSettingsModal();
+  openModalEl('settings-modal');
+}
+function closeSettingsModal(fromPopstate = false) {
+  closeModalEl('settings-modal', fromPopstate);
+}
+function renderSettingsModal() {
+  document.getElementById('shop-freeze-owned').textContent = state.streakFreezes;
+  const buyBtn = document.getElementById('buy-freeze-btn');
+  buyBtn.disabled = state.gems < FREEZE_COST;
+  buyBtn.style.opacity = state.gems < FREEZE_COST ? '0.5' : '1';
+  document.getElementById('reset-hour-select').value = String(state.dayResetHour ?? 4);
+}
+function buyStreakFreeze() {
+  if (state.gems < FREEZE_COST) {
+    alert(`Gemが足りません（あと ${FREEZE_COST - state.gems} 必要です）`);
+    return;
+  }
+  state.gems -= FREEZE_COST;
+  state.streakFreezes += 1;
+  saveState();
+  playSound('gemHit', 2);
+  updateHeaderStats();
+  renderSettingsModal();
+}
+function changeDayResetHour(val) {
+  const hour = parseInt(val, 10);
+  if (!Number.isFinite(hour)) return;
+  state.dayResetHour = hour;
+  saveState();
+  lastRenderedDate = getTodayStr();
+  render();
+}
+function exportBackupData() {
+  const payload = {
+    version: 1,
+    exportedDate: getTodayStr(),
+    state,
+    mdText: currentMdText
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `study-quest-backup-${getTodayStr()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+function importBackupData(event) {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ''));
+      if (!parsed || typeof parsed !== 'object' || !parsed.state) {
+        throw new Error('Invalid backup format');
+      }
+      if (!confirm('現在の進捗と目標データをバックアップの内容で上書き復元しますか？')) return;
+      state = { ...state, ...parsed.state };
+      saveState();
+      if (typeof parsed.mdText === 'string' && parsed.mdText.trim()) {
+        currentMdText = parsed.mdText;
+        localStorage.setItem(MD_CACHE_KEY, currentMdText);
+      }
+      loadState();
+      updateHeaderStats();
+      renderSettingsModal();
+      render();
+      alert('バックアップを復元しました！');
+    } catch (e) {
+      alert('バックアップファイルの読み込みに失敗しました。正しいJSONファイルか確認してください。');
+    }
+  };
+  reader.readAsText(file);
+}
+
+window.addEventListener('popstate', () => {
+  if (!document.getElementById('reward-modal').classList.contains('hidden')) {
+    claimReward(true);
+  } else if (!document.getElementById('schedule-modal').classList.contains('hidden')) {
+    closeScheduleModal(true);
+  } else if (!document.getElementById('editor-modal').classList.contains('hidden')) {
+    closeEditorModal(true);
+  } else if (!document.getElementById('settings-modal').classList.contains('hidden')) {
+    closeSettingsModal(true);
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  const today = getTodayStr();
+  if (lastRenderedDate && today !== lastRenderedDate) {
+    lastRenderedDate = today;
+    loadState();
+    updateHeaderStats();
+    render();
+  } else if (!state.isCustomMd) {
+    checkExternalMdUpdate(true);
+  }
+});
 
 function escapeHtml(str) {
   return str.replace(/[&<>"']/g, m => ({

@@ -93,6 +93,31 @@ const SVG_PATHS = {
     <path d="M12 3L3 8L12 13L21 8L12 3Z" fill="#1CB0F6"/>
     <path d="M3 12.5L12 17.5L21 12.5" stroke="#1899D6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M3 16.5L12 21.5L21 16.5" stroke="#58CC02" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+
+  settings: `<svg viewBox="0 0 24 24" fill="none">
+    <path d="M10.4 3H13.6L14.2 5.4C14.8 5.6 15.4 5.9 15.9 6.3L18.2 5.4L19.8 8.2L17.9 9.8C18 10.5 18 11.2 17.9 11.9L19.8 13.5L18.2 16.3L15.9 15.4C15.4 15.8 14.8 16.1 14.2 16.3L13.6 18.7H10.4L9.8 16.3C9.2 16.1 8.6 15.8 8.1 15.4L5.8 16.3L4.2 13.5L6.1 11.9C6 11.2 6 10.5 6.1 9.8L4.2 8.2L5.8 5.4L8.1 6.3C8.6 5.9 9.2 5.6 9.8 5.4L10.4 3Z" fill="#777777"/>
+    <circle cx="12" cy="10.85" r="3" fill="#FFFFFF"/>
+  </svg>`,
+
+  shield: `<svg viewBox="0 0 24 24" fill="none">
+    <path d="M12 2.5L4 6V11.8C4 16.7 7.4 20.9 12 22C16.6 20.9 20 16.7 20 11.8V6L12 2.5Z" fill="#1CB0F6" stroke="#0F7BB0" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M12 5.2L17.2 7.5V11.8C17.2 15.1 14.9 18.1 12 19.1V5.2Z" fill="#7CE0FF"/>
+  </svg>`,
+
+  download: `<svg viewBox="0 0 24 24" fill="none">
+    <path d="M12 4V15M12 15L7.5 10.5M12 15L16.5 10.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M5 18.5H19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+  </svg>`,
+
+  upload: `<svg viewBox="0 0 24 24" fill="none">
+    <path d="M12 15V4M12 4L7.5 8.5M12 4L16.5 8.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M5 18.5H19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+  </svg>`,
+
+  refresh: `<svg viewBox="0 0 24 24" fill="none">
+    <path d="M4 12C4 7.6 7.6 4 12 4C15.1 4 17.8 5.8 19.1 8.4M20 4V9H15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 12C20 16.4 16.4 20 12 20C8.9 20 6.2 18.2 4.9 15.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
   </svg>`
 };
 

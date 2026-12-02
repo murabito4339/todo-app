@@ -25,7 +25,7 @@
 | `app.js` | Markdownパーサー、重要度(0〜4)の完了/自動リセット判定、OMC/ABC日時判定、Canvasパーティクル＆Flying Gems演出、Web Audio API効果音、状態管理。 |
 | `goals.md` | ユーザーの目標・タスクリスト本体（外部から `fetch('./goals.md')` で読み込む）。 |
 | `manifest.json` | PWAマニフェスト（`display: "standalone"`, `theme_color: "#58CC02"`）。 |
-| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v3`。 |
+| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v6`。 |
 | `icon-192.png` / `icon-512.png` | PWAインストール要件用のアプリアイコン画像。 |
 
 ---
@@ -39,9 +39,9 @@
    - カラーパレット: Green `#58CC02`, Blue `#1CB0F6`, Gold `#FFC800`, Orange `#FF9600`, Red `#FF4B4B`, Purple `#CE82FF`, Border `#E5E5E5`。
    - ボタン・カードは角丸（`12px〜16px`）＋太めの下ボーダー（`border-bottom: 3px〜4px`）＋押下時 `translateY(2px)` の立体感を持たせる。
 3. **日付処理のタイムゾーン注意**:
-   - `toISOString()`（UTC）は使用禁止（日本時間で朝9時まで日付がズレるため）。必ず `app.js` の `getTodayStr()` のようにローカルタイム基準の `YYYY-MM-DD` 文字列を使うこと。
+   - `toISOString()`（UTC）は使用禁止（日本時間で朝9時まで日付がズレるため）。必ず `app.js` の `getTodayStr()`（`state.dayResetHour` 考慮済み・ローカルタイム基準の `YYYY-MM-DD` 文字列）を使うこと。
 4. **Service Worker更新ルール**:
-   - 新しいファイルを追加したり JS/CSS を大きく更新した際は、必ず `sw.js` の `CACHE_NAME`（例: `v3` → `v4`）を更新し、`URLS_TO_CACHE` に漏れがないか確認すること。
+   - 新しいファイルを追加したり JS/CSS を大きく更新した際は、必ず `sw.js` の `CACHE_NAME`（例: `v6` → `v7`）を更新し、`URLS_TO_CACHE` に漏れがないか確認すること。
 
 ---
 
@@ -50,9 +50,10 @@
 - `**テキスト**`: 画面上部の目標バナーに表示。
 - `## 教科名`: 第2階層のカテゴリ名（`CATEGORY_ICON_MAP` と紐付け）。
 - `- [ ] 内容 N`: タスク行。
-  - 行末の数字 `N`（`0`〜`4`）を優先度として抽出（正規表現 `/^(.*?)([。．\)\）\s])([0-4])$/` により、全角・半角スペースや句点 `。`・カッコ直後の数字にも対応）。省略時は `0`。
+  - `[pN]` タグまたは行末の数字 `N`（`0`〜`4`）を優先度として抽出（正規表現 `/^(.*?)([。．\)\）\s])([0-4])$/` により、全角・半角スペースや句点 `。`・カッコ直後の数字にも対応）。省略時は `0`。
+  - `- [x]` で記述されたタスクは完了済みとして扱う。
   - 行頭に2文字以上の空白がある場合（`  - [ ] ...`）は `isSubtask = true`（第3階層のインデント表示）とし、親タスクの優先度を引き継ぐ。
-- タスクIDは `${category}::${body}` で生成されるため、並び順を変えても進捗履歴は維持される（文言を変えると別タスク扱いになる）。
+- タスクIDは親タスクが `${category}::${body}`、子タスクが `${category}::${parentBody}::${body}` で生成されるため、並び順を変えても進捗履歴は維持される（文言を変えると別タスク扱いになる）。
 
 ### 3階層UI構造
 - **第1階層**: 優先度セクション（`本日開催イベント` → `0` → `1` → `2` → `3` → `4` の順）。アコーディオン開閉可。上部タブで絞り込み可能。
@@ -78,12 +79,15 @@
   {
     "gems": 0,
     "streak": 0,
+    "streakFreezes": 0,
     "lastStreakDate": "YYYY-MM-DD",
     "dailyRewardDate": "YYYY-MM-DD",
+    "dayResetHour": 4,
     "soundEnabled": true,
+    "isCustomMd": false,
     "omcDate": "YYYY-MM-DD",
     "abcDate": "YYYY-MM-DD",
-    "activeFilter": "all",
+    "activeFilter": "0",
     "hideCompleted": false,
     "collapsed": {},
     "tasks": {
