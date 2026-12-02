@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#58CC02">
+  <meta name="theme-color" content="#ffffff">
   <title>Study Quest</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,13 +19,15 @@
   <!-- Duolingo風ステータスバー -->
   <header class="top-bar">
     <div class="stats-row">
-      <div class="stat-pill streak" title="Daily連続達成日数">
-        <span id="streak-icon"></span>
-        <span id="streak-count">0</span>
-      </div>
-      <div class="stat-pill gems" id="gem-stat-pill" title="獲得ジェム">
-        <span id="gem-icon"></span>
-        <span id="gem-count">0</span>
+      <div class="stats-left">
+        <div class="stat-pill streak" title="Daily連続達成日数">
+          <span id="streak-icon"></span>
+          <span id="streak-count">0</span>
+        </div>
+        <div class="stat-pill gems" id="gem-stat-pill" title="獲得ジェム">
+          <span id="gem-icon"></span>
+          <span id="gem-count">0</span>
+        </div>
       </div>
       <div class="action-buttons">
         <button class="duo-btn icon-btn" onclick="toggleSound()" id="sound-btn" title="効果音"></button>
@@ -45,12 +47,13 @@
           <div class="progress-shine"></div>
         </div>
       </div>
-      <span class="progress-label" id="daily-progress-text">0/0</span>
+      <span class="progress-label" id="daily-progress-text">Daily 0/0</span>
     </div>
   </header>
 
   <main id="app-container">
     <div id="goal-banner" class="goal-banner"></div>
+    <div id="today-event-banner"></div>
 
     <!-- 表示切替サブコントロール -->
     <div class="controls-area">

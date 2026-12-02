@@ -236,7 +236,7 @@ function spawnFlyingGems(startX, startY, targetX, targetY, count, onEachHit, onA
       cy: ctrlY,
       tx: targetX,
       ty: targetY,
-      t: -i * 0.14, // 時間差で飛び立つ
+      t: -i * 0.14,
       speed: 0.042,
       size: 11,
       rot: 0,
@@ -301,7 +301,6 @@ function fxLoop() {
       continue;
     }
 
-    // イージング（加速しながら吸い込まれる）
     const e = g.t * g.t;
     const inv = 1 - e;
     const x = inv * inv * g.sx + 2 * inv * e * g.cx + e * e * g.tx;
@@ -323,6 +322,7 @@ function fxLoop() {
 function loadState() {
   const saved = localStorage.getItem(STATE_KEY);
   if (saved) state = { ...state, ...JSON.parse(saved) };
+  if (state.activeFilter === 'event') state.activeFilter = '4';
   const today = getTodayStr();
   const yesterday = getTodayStr(-1);
   if (state.lastStreakDate && state.lastStreakDate !== today && state.lastStreakDate !== yesterday) {
@@ -469,19 +469,30 @@ function renderNavigationBar(groups) {
   const nav = document.getElementById('priority-nav');
   const countRemaining = (arr) => arr.filter(t => !isTaskDoneNow(t)).length;
 
+  const eventCombined = [...groups.event, ...groups[4]];
+  const hasTodayEvent = groups.event.some(t => !isTaskDoneNow(t));
+
   const tabs = [
-    ...(groups.event.length > 0 ? [{
-      key: 'event', icon: 'bolt', label: '当日', pNum: '!', theme: 'p-event',
-      total: groups.event.length, count: countRemaining(groups.event)
-    }] : []),
-    { key: '0', icon: 'flame', label: 'Daily', pNum: '0', theme: 'p-0', total: groups[0].length, count: countRemaining(groups[0]) },
-    { key: '1', icon: 'repeat', label: '隔日', pNum: '1', theme: 'p-1', total: groups[1].length, count: countRemaining(groups[1]) },
-    { key: '2', icon: 'week', label: '隔週', pNum: '2', theme: 'p-2', total: groups[2].length, count: countRemaining(groups[2]) },
-    { key: '3', icon: 'mountain', label: '中長期', pNum: '3', theme: 'p-3', total: groups[3].length, count: countRemaining(groups[3]) },
-    { key: '4', icon: 'trophy', label: 'イベント', pNum: '4', theme: 'p-4', total: groups[4].length, count: countRemaining(groups[4]) },
-    { key: 'all', icon: 'layers', label: 'すべて', pNum: '', theme: 'p-all',
+    { key: '0', icon: 'flame', label: 'Daily', theme: 'p-0', total: groups[0].length, count: countRemaining(groups[0]) },
+    { key: '1', icon: 'repeat', label: '隔日', theme: 'p-1', total: groups[1].length, count: countRemaining(groups[1]) },
+    { key: '2', icon: 'week', label: '隔週', theme: 'p-2', total: groups[2].length, count: countRemaining(groups[2]) },
+    { key: '3', icon: 'mountain', label: '中長期', theme: 'p-3', total: groups[3].length, count: countRemaining(groups[3]) },
+    {
+      key: '4',
+      icon: hasTodayEvent ? 'bolt' : 'trophy',
+      label: 'イベント',
+      theme: 'p-4' + (hasTodayEvent ? ' has-today-event' : ''),
+      total: eventCombined.length,
+      count: hasTodayEvent ? countRemaining(groups.event) : countRemaining(eventCombined)
+    },
+    {
+      key: 'all',
+      icon: 'layers',
+      label: 'すべて',
+      theme: 'p-all',
       total: Object.values(groups).flat().length,
-      count: Object.values(groups).flat().filter(t => !isTaskDoneNow(t)).length }
+      count: Object.values(groups).flat().filter(t => !isTaskDoneNow(t)).length
+    }
   ];
 
   nav.innerHTML = '';
@@ -496,7 +507,6 @@ function renderNavigationBar(groups) {
       : (tab.total > 0 ? `<span class="nav-badge">${tab.count}</span>` : '');
 
     btn.innerHTML = `
-      ${tab.pNum ? `<span class="nav-p-num">${tab.pNum}</span>` : ''}
       ${badgeHtml}
       <div class="nav-icon-wrap">${getIcon(tab.icon, 'md')}</div>
       <span class="nav-label">${tab.label}</span>
@@ -525,19 +535,31 @@ function render() {
     else groups[t.priority].push(t);
   });
 
-  // 当日イベントがない日に 'event' タブが選択されていた場合は '0' に戻す
-  if (state.activeFilter === 'event' && groups.event.length === 0) {
-    state.activeFilter = '0';
-    saveState();
-  }
-
   const dailyTotal = groups[0].length;
   const dailyDone = groups[0].filter(t => isTaskDoneNow(t)).length;
   const percent = dailyTotal === 0 ? 0 : Math.round((dailyDone / dailyTotal) * 100);
   document.getElementById('daily-progress-fill').style.width = `${percent}%`;
-  document.getElementById('daily-progress-text').textContent = `${dailyDone}/${dailyTotal}`;
+  document.getElementById('daily-progress-text').textContent = `Daily ${dailyDone}/${dailyTotal}`;
 
   renderNavigationBar(groups);
+
+  // 他タブ閲覧中に未完了の当日イベントがある場合はジャンプバナーを表示
+  const alertEl = document.getElementById('today-event-banner');
+  const remainingTodayEvents = groups.event.filter(t => !isTaskDoneNow(t));
+  if (remainingTodayEvents.length > 0 && state.activeFilter !== '4' && state.activeFilter !== 'all') {
+    const names = remainingTodayEvents.map(t => escapeHtml(t.text)).join(' / ');
+    alertEl.innerHTML = `
+      <button type="button" class="today-event-alert" onclick="jumpToEventsTab()">
+        <span class="today-event-alert-left">
+          ${getIcon('bolt', 'sm')}
+          <span>本日開催: ${names}</span>
+        </span>
+        <span class="today-event-alert-cta">確認 →</span>
+      </button>
+    `;
+  } else {
+    alertEl.innerHTML = '';
+  }
 
   const container = document.getElementById('task-sections');
   container.innerHTML = '';
@@ -557,7 +579,13 @@ function render() {
   let hasAnyTaskInSelectedFilter = false;
 
   sectionDefs.forEach(sec => {
-    if (isSingleView && String(sec.key) !== state.activeFilter) return;
+    if (isSingleView) {
+      if (state.activeFilter === '4') {
+        if (sec.key !== 'event' && sec.key !== 4) return;
+      } else if (String(sec.key) !== state.activeFilter) {
+        return;
+      }
+    }
 
     const allInSec = groups[sec.key];
     if (allInSec.length === 0) return;
@@ -571,32 +599,37 @@ function render() {
     const secKey = `sec::${sec.key}`;
     const isSecCollapsed = isSingleView ? false : !!state.collapsed[secKey];
 
+    // 単一タブ時は重複するセクションヘッダーを省略（イベントタブで当日開催があるときだけ区別のため表示）
+    const showSectionHeader = !isSingleView || (state.activeFilter === '4' && groups.event.length > 0);
+
     const secEl = document.createElement('section');
     secEl.className = `priority-section ${sec.cls}`
       + (isSingleView ? ' single-view' : '')
       + (isSecCollapsed ? ' collapsed' : '');
 
-    const secHeader = document.createElement('div');
-    secHeader.className = 'section-header';
-    secHeader.innerHTML = `
-      <div class="section-title">
-        <span class="arrow-icon">▼</span>
-        ${getIcon(sec.icon, 'md')}
-        <span>${sec.title}</span>
-        <span class="section-badge">${sec.badge}</span>
-      </div>
-      <div class="section-right">
-        <span class="section-count">${doneInSec} / ${allInSec.length}</span>
-      </div>
-    `;
-    if (!isSingleView) {
-      secHeader.onclick = () => {
-        state.collapsed[secKey] = !state.collapsed[secKey];
-        saveState();
-        secEl.classList.toggle('collapsed');
-      };
+    if (showSectionHeader) {
+      const secHeader = document.createElement('div');
+      secHeader.className = 'section-header';
+      secHeader.innerHTML = `
+        <div class="section-title">
+          <span class="arrow-icon">▼</span>
+          ${getIcon(sec.icon, 'md')}
+          <span>${sec.title}</span>
+          <span class="section-badge">${sec.badge}</span>
+        </div>
+        <div class="section-right">
+          <span class="section-count">${doneInSec} / ${allInSec.length}</span>
+        </div>
+      `;
+      if (!isSingleView) {
+        secHeader.onclick = () => {
+          state.collapsed[secKey] = !state.collapsed[secKey];
+          saveState();
+          secEl.classList.toggle('collapsed');
+        };
+      }
+      secEl.appendChild(secHeader);
     }
-    secEl.appendChild(secHeader);
 
     const secBody = document.createElement('div');
     secBody.className = 'section-body';
@@ -627,7 +660,10 @@ function render() {
           ${getIcon(iconName, 'md')}
           <span>${escapeHtml(catName)}</span>
         </div>
-        <span class="cat-progress">${isCatAllDone ? '✓ 完了' : `${doneCatCount} / ${allCatTasks.length}`}</span>
+        <div class="category-right">
+          <span class="cat-progress">${isCatAllDone ? '✓ 完了' : `${doneCatCount} / ${allCatTasks.length}`}</span>
+          <span class="cat-arrow">▼</span>
+        </div>
       `;
       catHeader.onclick = () => {
         state.collapsed[catKey] = !state.collapsed[catKey];
@@ -647,27 +683,36 @@ function render() {
           + (done ? ' done' : '')
           + (sec.key === 'event' && !done ? ' event-active' : '');
 
-        const checkBtn = document.createElement('button');
-        checkBtn.className = 'check-btn';
-        checkBtn.textContent = done ? '✓' : '';
-        checkBtn.onclick = (e) => onToggleTask(task, sec.key === 'event', e);
+        const mainHit = document.createElement('div');
+        mainHit.className = 'task-main';
+        mainHit.setAttribute('role', 'button');
+        mainHit.setAttribute('tabindex', '0');
 
-        const body = document.createElement('div');
-        body.className = 'task-body';
         const noteHtml = getStatusNoteHtml(task);
         const eventBadge = sec.key === 'event'
           ? `<span class="event-tag">${getIcon('bolt', 'sm')} 本日開催日！</span>` : '';
 
-        body.innerHTML = `
-          ${(noteHtml || eventBadge) ? `<div class="task-meta">${eventBadge}${noteHtml ? `<span class="status-tag">${noteHtml}</span>` : ''}</div>` : ''}
-          <div class="task-title">${escapeHtml(task.text)}</div>
+        mainHit.innerHTML = `
+          <span class="check-btn" aria-hidden="true">${done ? '✓' : ''}</span>
+          <div class="task-body">
+            <div class="task-title">${escapeHtml(task.text)}</div>
+            ${(noteHtml || eventBadge) ? `<div class="task-meta">${eventBadge}${noteHtml ? `<span class="status-tag">${noteHtml}</span>` : ''}</div>` : ''}
+          </div>
         `;
 
-        card.appendChild(checkBtn);
-        card.appendChild(body);
+        mainHit.onclick = () => onToggleTask(task, sec.key === 'event', card);
+        mainHit.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onToggleTask(task, sec.key === 'event', card);
+          }
+        };
+
+        card.appendChild(mainHit);
 
         if (task.priority === 3 && !done) {
           const stepBtn = document.createElement('button');
+          stepBtn.type = 'button';
           stepBtn.className = 'progress-step-btn';
           stepBtn.textContent = '+1 進捗';
           stepBtn.onclick = () => onProgressLongTerm(task);
@@ -693,6 +738,13 @@ function render() {
   }
 }
 
+function jumpToEventsTab() {
+  state.activeFilter = '4';
+  saveState();
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function toggleHideCompleted() {
   state.hideCompleted = !state.hideCompleted;
   saveState();
@@ -713,7 +765,7 @@ function toggleAllCollapse() {
   render();
 }
 
-function onToggleTask(task, isTodayEvent, clickEvent) {
+function onToggleTask(task, isTodayEvent, cardEl) {
   const todayStr = getTodayStr();
   const record = state.tasks[task.id] || {};
   const wasDone = isTaskDoneNow(task);
@@ -730,8 +782,9 @@ function onToggleTask(task, isTodayEvent, clickEvent) {
 
   if (!wasDone) {
     playSound('check');
-    if (clickEvent && clickEvent.currentTarget) {
-      const rect = clickEvent.currentTarget.getBoundingClientRect();
+    const checkEl = cardEl ? cardEl.querySelector('.check-btn') : null;
+    if (checkEl) {
+      const rect = checkEl.getBoundingClientRect();
       spawnBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 10, false);
     }
   }
@@ -785,7 +838,6 @@ function giveReward(title, desc, gemAmount, chestVariant = 'gold') {
   const heroGem = document.getElementById('reward-gem-hero');
   const countEl = document.getElementById('reward-gems');
 
-  // 状態リセット
   chestBox.innerHTML = getChestSvg(chestVariant);
   chestBox.className = 'chest-container shaking';
   heroGem.className = 'reward-gem-hero';
@@ -795,21 +847,17 @@ function giveReward(title, desc, gemAmount, chestVariant = 'gold') {
   document.getElementById('reward-desc').textContent = desc;
   document.getElementById('reward-modal').classList.remove('hidden');
 
-  // Stage 1: ガタガタ揺れる音
   playSound('shake');
 
-  // Stage 2: 0.62秒後に宝箱がパカッと開く！
   setTimeout(() => {
     if (document.getElementById('reward-modal').classList.contains('hidden')) return;
     chestBox.className = 'chest-container opened bouncing';
     heroGem.classList.add('show');
     playSound('open');
 
-    // 宝箱の口の位置からパーティクル爆発
     const rect = chestBox.getBoundingClientRect();
     spawnBurst(rect.left + rect.width / 2, rect.top + rect.height * 0.45, 34, true);
 
-    // Stage 3: カウントアップ開始
     let cur = 0;
     const stepTime = Math.max(18, Math.floor(420 / gemAmount));
     countInterval = setInterval(() => {
@@ -841,7 +889,6 @@ function claimReward() {
   }
   pendingRewardGems = 0;
 
-  // 飛び出し位置（ヒーローGemあたり）と到着位置（ヘッダーGemアイコン）を取得
   const heroRect = document.getElementById('reward-counter-icon').getBoundingClientRect();
   const targetRect = document.getElementById('gem-icon').getBoundingClientRect();
 
@@ -863,7 +910,6 @@ function claimReward() {
     targetRect.top + targetRect.height / 2,
     flyCount,
     (idx) => {
-      // 1粒届くごとに数字が増え、ピルがポヨンと跳ねる
       playSound('gemHit', idx);
       const progress = (idx + 1) / flyCount;
       gemCountEl.textContent = Math.round(startGems + amount * progress);
