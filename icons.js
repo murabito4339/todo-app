@@ -86,7 +86,14 @@ const SVG_PATHS = {
   checkBadge: `<svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" fill="#58CC02"/><path d="M6 10.2L8.8 13L14.2 7.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   chart: `<svg viewBox="0 0 20 20" fill="none"><path d="M3 15L8 10L11.5 13L17 6" stroke="#FF9600" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 6H17V10" stroke="#FF9600" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   sprout: `<svg viewBox="0 0 20 20" fill="none"><path d="M10 17V9" stroke="#58CC02" stroke-width="2.2" stroke-linecap="round"/><path d="M10 10C10 6 13.5 4 16.5 4.5C16.5 8 14 10.5 10 10Z" fill="#58CC02"/><path d="M10 12C10 8.5 7 6.5 3.5 7C3.5 10.5 6 12.5 10 12Z" fill="#89E219"/></svg>`,
-  rest: `<svg viewBox="0 0 20 20" fill="none"><path d="M4 9H14V13C14 15.8 11.8 18 9 18C6.2 18 4 15.8 4 13V9Z" fill="#1CB0F6"/><path d="M14 10H16C17.1 10 17.5 11 17.5 12C17.5 13 17.1 14 16 14H14" stroke="#1899D6" stroke-width="2"/></svg>`
+  rest: `<svg viewBox="0 0 20 20" fill="none"><path d="M4 9H14V13C14 15.8 11.8 18 9 18C6.2 18 4 15.8 4 13V9Z" fill="#1CB0F6"/><path d="M14 10H16C17.1 10 17.5 11 17.5 12C17.5 13 17.1 14 16 14H14" stroke="#1899D6" stroke-width="2"/></svg>`,
+
+  // すべてタブ用アイコン
+  layers: `<svg viewBox="0 0 24 24" fill="none">
+    <path d="M12 3L3 8L12 13L21 8L12 3Z" fill="#1CB0F6"/>
+    <path d="M3 12.5L12 17.5L21 12.5" stroke="#1899D6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M3 16.5L12 21.5L21 16.5" stroke="#58CC02" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`
 };
 
 function getIcon(name, extraClass = '') {

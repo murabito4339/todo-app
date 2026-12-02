@@ -9,13 +9,14 @@ let state = {
   soundEnabled: true,
   omcDate: '',
   abcDate: '',
-  activeFilter: 'all',
+  activeFilter: '0',
   hideCompleted: false,
   collapsed: {},
   tasks: {}
 };
 
 let currentMdText = '';
+let currentVisibleCatKeys = [];
 let pendingRewardGems = 0;
 let countInterval = null;
 
@@ -464,31 +465,49 @@ function getStatusNoteHtml(task) {
   return '';
 }
 
-function renderFilterBar(groups) {
-  const bar = document.getElementById('filter-bar');
+function renderNavigationBar(groups) {
+  const nav = document.getElementById('priority-nav');
   const countRemaining = (arr) => arr.filter(t => !isTaskDoneNow(t)).length;
 
   const tabs = [
-    { key: 'all', icon: '', label: 'すべて', count: Object.values(groups).flat().filter(t => !isTaskDoneNow(t)).length },
-    ...(groups.event.length > 0 ? [{ key: 'event', icon: 'bolt', label: '当日', count: countRemaining(groups.event) }] : []),
-    { key: '0', icon: 'flame', label: 'Daily', count: countRemaining(groups[0]) },
-    { key: '1', icon: 'repeat', label: '隔日', count: countRemaining(groups[1]) },
-    { key: '2', icon: 'week', label: '隔週', count: countRemaining(groups[2]) },
-    { key: '3', icon: 'mountain', label: '中長期', count: countRemaining(groups[3]) },
-    { key: '4', icon: 'trophy', label: 'イベント', count: countRemaining(groups[4]) }
+    ...(groups.event.length > 0 ? [{
+      key: 'event', icon: 'bolt', label: '当日', pNum: '!', theme: 'p-event',
+      total: groups.event.length, count: countRemaining(groups.event)
+    }] : []),
+    { key: '0', icon: 'flame', label: 'Daily', pNum: '0', theme: 'p-0', total: groups[0].length, count: countRemaining(groups[0]) },
+    { key: '1', icon: 'repeat', label: '隔日', pNum: '1', theme: 'p-1', total: groups[1].length, count: countRemaining(groups[1]) },
+    { key: '2', icon: 'week', label: '隔週', pNum: '2', theme: 'p-2', total: groups[2].length, count: countRemaining(groups[2]) },
+    { key: '3', icon: 'mountain', label: '中長期', pNum: '3', theme: 'p-3', total: groups[3].length, count: countRemaining(groups[3]) },
+    { key: '4', icon: 'trophy', label: 'イベント', pNum: '4', theme: 'p-4', total: groups[4].length, count: countRemaining(groups[4]) },
+    { key: 'all', icon: 'layers', label: 'すべて', pNum: '', theme: 'p-all',
+      total: Object.values(groups).flat().length,
+      count: Object.values(groups).flat().filter(t => !isTaskDoneNow(t)).length }
   ];
 
-  bar.innerHTML = '';
+  nav.innerHTML = '';
   tabs.forEach(tab => {
     const btn = document.createElement('button');
-    btn.className = 'filter-tab' + (state.activeFilter === tab.key ? ' active' : '');
-    btn.innerHTML = `${tab.icon ? getIcon(tab.icon, 'sm') : ''}<span>${tab.label}</span><span class="filter-count">${tab.count}</span>`;
+    btn.type = 'button';
+    btn.className = `nav-tab ${tab.theme}` + (state.activeFilter === tab.key ? ' active' : '');
+
+    const isDoneAll = tab.total > 0 && tab.count === 0;
+    const badgeHtml = isDoneAll
+      ? `<span class="nav-badge done-all">✓</span>`
+      : (tab.total > 0 ? `<span class="nav-badge">${tab.count}</span>` : '');
+
+    btn.innerHTML = `
+      ${tab.pNum ? `<span class="nav-p-num">${tab.pNum}</span>` : ''}
+      ${badgeHtml}
+      <div class="nav-icon-wrap">${getIcon(tab.icon, 'md')}</div>
+      <span class="nav-label">${tab.label}</span>
+    `;
     btn.onclick = () => {
       state.activeFilter = tab.key;
       saveState();
       render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-    bar.appendChild(btn);
+    nav.appendChild(btn);
   });
 
   const hideBtn = document.getElementById('hide-done-btn');
@@ -506,16 +525,23 @@ function render() {
     else groups[t.priority].push(t);
   });
 
+  // 当日イベントがない日に 'event' タブが選択されていた場合は '0' に戻す
+  if (state.activeFilter === 'event' && groups.event.length === 0) {
+    state.activeFilter = '0';
+    saveState();
+  }
+
   const dailyTotal = groups[0].length;
   const dailyDone = groups[0].filter(t => isTaskDoneNow(t)).length;
   const percent = dailyTotal === 0 ? 0 : Math.round((dailyDone / dailyTotal) * 100);
   document.getElementById('daily-progress-fill').style.width = `${percent}%`;
   document.getElementById('daily-progress-text').textContent = `${dailyDone}/${dailyTotal}`;
 
-  renderFilterBar(groups);
+  renderNavigationBar(groups);
 
   const container = document.getElementById('task-sections');
   container.innerHTML = '';
+  currentVisibleCatKeys = [];
 
   const sectionDefs = [
     { key: 'event', icon: 'bolt', title: '本日開催！特別ミッション', badge: 'TODAY', cls: 'p-event' },
@@ -526,13 +552,16 @@ function render() {
     { key: 4, icon: 'trophy', title: '定期イベント（予定日外）', badge: '優先度 4', cls: 'p-4' }
   ];
 
+  const isSingleView = state.activeFilter !== 'all';
   let renderedCount = 0;
+  let hasAnyTaskInSelectedFilter = false;
 
   sectionDefs.forEach(sec => {
-    if (state.activeFilter !== 'all' && String(sec.key) !== state.activeFilter) return;
+    if (isSingleView && String(sec.key) !== state.activeFilter) return;
 
     const allInSec = groups[sec.key];
     if (allInSec.length === 0) return;
+    hasAnyTaskInSelectedFilter = true;
 
     const visibleInSec = state.hideCompleted ? allInSec.filter(t => !isTaskDoneNow(t)) : allInSec;
     if (visibleInSec.length === 0) return;
@@ -540,10 +569,12 @@ function render() {
 
     const doneInSec = allInSec.filter(t => isTaskDoneNow(t)).length;
     const secKey = `sec::${sec.key}`;
-    const isSecCollapsed = !!state.collapsed[secKey];
+    const isSecCollapsed = isSingleView ? false : !!state.collapsed[secKey];
 
     const secEl = document.createElement('section');
-    secEl.className = `priority-section ${sec.cls}` + (isSecCollapsed ? ' collapsed' : '');
+    secEl.className = `priority-section ${sec.cls}`
+      + (isSingleView ? ' single-view' : '')
+      + (isSecCollapsed ? ' collapsed' : '');
 
     const secHeader = document.createElement('div');
     secHeader.className = 'section-header';
@@ -558,11 +589,13 @@ function render() {
         <span class="section-count">${doneInSec} / ${allInSec.length}</span>
       </div>
     `;
-    secHeader.onclick = () => {
-      state.collapsed[secKey] = !state.collapsed[secKey];
-      saveState();
-      secEl.classList.toggle('collapsed');
-    };
+    if (!isSingleView) {
+      secHeader.onclick = () => {
+        state.collapsed[secKey] = !state.collapsed[secKey];
+        saveState();
+        secEl.classList.toggle('collapsed');
+      };
+    }
     secEl.appendChild(secHeader);
 
     const secBody = document.createElement('div');
@@ -580,6 +613,7 @@ function render() {
       const isCatAllDone = doneCatCount === allCatTasks.length;
 
       const catKey = `cat::${sec.key}::${catName}`;
+      currentVisibleCatKeys.push(catKey);
       const isCatCollapsed = !!state.collapsed[catKey];
       const iconName = CATEGORY_ICON_MAP[catName] || 'folder';
 
@@ -652,7 +686,10 @@ function render() {
   });
 
   if (renderedCount === 0) {
-    container.innerHTML = `<div class="empty-msg">${getIcon('trophy', 'xl')}<span>表示中のタスクはすべて完了しています！</span></div>`;
+    const emptyText = hasAnyTaskInSelectedFilter
+      ? '表示中のタスクはすべて完了しています！'
+      : 'この優先度のタスクはありません';
+    container.innerHTML = `<div class="empty-msg">${getIcon('trophy', 'xl')}<span>${emptyText}</span></div>`;
   }
 }
 
@@ -663,9 +700,15 @@ function toggleHideCompleted() {
 }
 
 function toggleAllCollapse() {
-  const keys = ['event', 0, 1, 2, 3, 4].map(k => `sec::${k}`);
-  const anyOpen = keys.some(k => !state.collapsed[k]);
-  keys.forEach(k => { state.collapsed[k] = anyOpen; });
+  if (state.activeFilter === 'all') {
+    const keys = ['event', 0, 1, 2, 3, 4].map(k => `sec::${k}`);
+    const anyOpen = keys.some(k => !state.collapsed[k]);
+    keys.forEach(k => { state.collapsed[k] = anyOpen; });
+  } else {
+    if (currentVisibleCatKeys.length === 0) return;
+    const anyOpen = currentVisibleCatKeys.some(k => !state.collapsed[k]);
+    currentVisibleCatKeys.forEach(k => { state.collapsed[k] = anyOpen; });
+  }
   saveState();
   render();
 }

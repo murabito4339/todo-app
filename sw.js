@@ -1,4 +1,4 @@
-const CACHE_NAME = 'study-quest-v3';
+const CACHE_NAME = 'study-quest-v4';
 const URLS_TO_CACHE = [
   './',
   './index.html',
