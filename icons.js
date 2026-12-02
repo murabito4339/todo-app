@@ -23,6 +23,38 @@ const SVG_PATHS = {
     <path d="M16 12C16 12 20.5 16 20.5 21C20.5 24.5 18.5 27 16 27C13.5 27 11.5 24.5 11.5 21C11.5 17.5 14 14.5 16 12Z" fill="#E5E5E5"/>
   </svg>`,
 
+  // ホーム・集計・非二値ログ用アイコン
+  home: `<svg viewBox="0 0 24 24" fill="none">
+    <path d="M3 10.5L12 3L21 10.5V20C21 20.8 20.3 21.5 19.5 21.5H14.5V15H9.5V21.5H4.5C3.7 21.5 3 20.8 3 20V10.5Z" fill="#58CC02" stroke="#46A302" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M12 3L21 10.5H18L12 5.5L6 10.5H3L12 3Z" fill="#89E219"/>
+  </svg>`,
+
+  crown: `<svg viewBox="0 0 24 24" fill="none">
+    <path d="M3 17L5 7L9.5 11.5L12 5L14.5 11.5L19 7L21 17H3Z" fill="#FFC800" stroke="#CC7800" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect x="4" y="17" width="16" height="3" rx="1.5" fill="#FF9600"/>
+  </svg>`,
+
+  clock: `<svg viewBox="0 0 20 20" fill="none">
+    <circle cx="10" cy="10" r="8" fill="#E8F8FE" stroke="#1CB0F6" stroke-width="2"/>
+    <path d="M10 6V10.5L13 12.5" stroke="#0F7BB0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+
+  notebook: `<svg viewBox="0 0 24 24" fill="none">
+    <rect x="5" y="3" width="15" height="18" rx="3" fill="#FFF7E0" stroke="#FF9600" stroke-width="2"/>
+    <path d="M9 8H16M9 12H16M9 16H13" stroke="#CC7800" stroke-width="2" stroke-linecap="round"/>
+    <path d="M3.5 7H6.5M3.5 12H6.5M3.5 17H6.5" stroke="#FF9600" stroke-width="2.2" stroke-linecap="round"/>
+  </svg>`,
+
+  sparkles: `<svg viewBox="0 0 24 24" fill="none">
+    <path d="M12 2L14 9L21 11L14 13L12 20L10 13L3 11L10 9L12 2Z" fill="#FFC800"/>
+    <path d="M19 3L19.8 5.2L22 6L19.8 6.8L19 9L18.2 6.8L16 6L18.2 5.2L19 3Z" fill="#FF9600"/>
+  </svg>`,
+
+  checkCircle: `<svg viewBox="0 0 20 20" fill="none">
+    <circle cx="10" cy="10" r="8.5" fill="#1CB0F6"/>
+    <path d="M6.5 10.2L9 12.7L14 7.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+
   // UIアイコン
   soundOn: `<svg viewBox="0 0 24 24" fill="none">
     <path d="M4 9H8L14 4V20L8 15H4V9Z" fill="#1CB0F6"/>

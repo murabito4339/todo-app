@@ -62,8 +62,10 @@
     <div id="today-event-banner"></div>
     <div id="md-update-banner"></div>
 
+    <div id="home-view" class="home-view hidden"></div>
+
     <!-- 表示切替サブコントロール -->
-    <div class="controls-area">
+    <div class="controls-area" id="controls-area">
       <div class="sub-controls">
         <button class="toggle-chip" id="hide-done-btn" onclick="toggleHideCompleted()"></button>
         <button class="toggle-chip" id="collapse-all-btn" onclick="toggleAllCollapse()"></button>
@@ -180,6 +182,66 @@
 
       <div class="modal-actions">
         <button type="button" class="duo-btn small-btn green" onclick="closeSettingsModal()">とじる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隔週・中長期 学習ログモーダル -->
+  <div id="log-modal" class="modal-overlay hidden" onclick="if (event.target === this) closeLogModal()">
+    <div class="modal-card">
+      <div class="log-modal-top">
+        <span class="log-priority-pill" id="log-priority-pill"></span>
+        <span class="log-cat-label" id="log-cat-label"></span>
+      </div>
+      <h2 class="modal-heading" id="log-task-title"></h2>
+      <div class="log-summary-box" id="log-summary-box"></div>
+
+      <div class="form-group">
+        <label for="log-delta-input">今回進めた量（0ならメモのみ記録）</label>
+        <div class="log-delta-row">
+          <input type="number" id="log-delta-input" min="0" step="1" value="1">
+          <div class="log-quick-btns">
+            <button type="button" class="duo-btn small-btn gray" onclick="addLogDelta(1)">+1</button>
+            <button type="button" class="duo-btn small-btn gray" onclick="addLogDelta(5)">+5</button>
+            <button type="button" class="duo-btn small-btn gray" onclick="addLogDelta(10)">+10</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="log-note-input">学習メモ・気づき</label>
+        <textarea id="log-note-input" rows="3" placeholder="例: 第3章の例題を解いた / 新しい方針を思いついた"></textarea>
+      </div>
+
+      <details class="log-target-details" id="log-target-details">
+        <summary>目標量・単位を設定する（進捗バー表示）</summary>
+        <div class="log-target-grid">
+          <div>
+            <label for="log-current-input">累計値</label>
+            <input type="number" id="log-current-input" min="0" step="1" placeholder="0">
+          </div>
+          <div>
+            <label for="log-target-input">目標量</label>
+            <input type="number" id="log-target-input" min="0" step="1" placeholder="例: 300">
+          </div>
+          <div>
+            <label for="log-unit-input">単位</label>
+            <input type="text" id="log-unit-input" maxlength="10" placeholder="例: p / 章">
+          </div>
+        </div>
+      </details>
+
+      <div class="log-history-section">
+        <div class="settings-title">これまでの記録</div>
+        <div class="log-history-list" id="log-history-list"></div>
+      </div>
+
+      <div class="log-modal-footer">
+        <button type="button" class="duo-btn small-btn orange hidden" id="log-graduate-btn" onclick="toggleGraduateLongTerm()"></button>
+        <div class="modal-actions">
+          <button type="button" class="duo-btn small-btn gray" onclick="closeLogModal()">とじる</button>
+          <button type="button" class="duo-btn small-btn green" onclick="saveLogEntry()">記録する</button>
+        </div>
       </div>
     </div>
   </div>

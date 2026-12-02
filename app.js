@@ -1,14 +1,18 @@
 const STATE_KEY = 'study_quest_state_v1';
 const MD_CACHE_KEY = 'study_quest_md_v1';
 const FREEZE_COST = 50;
-const MODAL_IDS = ['reward-modal', 'schedule-modal', 'editor-modal', 'settings-modal'];
+const MODAL_IDS = ['reward-modal', 'schedule-modal', 'editor-modal', 'settings-modal', 'log-modal'];
 
 let state = {
   gems: 0,
   streak: 0,
+  bestStreak: 0,
   streakFreezes: 0,
   lastStreakDate: '',
   dailyRewardDate: '',
+  activityLog: {},
+  activityBackfilled: false,
+  homeTabSeen: false,
   dayResetHour: 4,
   soundEnabled: true,
   isCustomMd: false,
@@ -27,6 +31,8 @@ let pendingRewardBaseGems = 0;
 let countInterval = null;
 let lastRenderedDate = '';
 let pendingRemoteMdText = '';
+let selectedContribDate = '';
+let activeLogTaskId = '';
 
 // 教科アイコン名マッピング（自作SVG）
 const CATEGORY_ICON_MAP = {
@@ -52,6 +58,15 @@ function getTodayStr(offsetDays = 0) {
   return `${y}-${m}-${day}`;
 }
 
+function shiftDateStr(dateStr, offsetDays) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function getNextSaturdayStr(baseDateStr) {
   const d = new Date(baseDateStr + 'T00:00:00');
   const diffToSat = (6 - d.getDay() + 7) % 7 || 7;
@@ -67,6 +82,49 @@ function diffDays(dateStr1, dateStr2) {
   const d1 = new Date(dateStr1 + 'T00:00:00');
   const d2 = new Date(dateStr2 + 'T00:00:00');
   return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+}
+
+function recordActivity(dateStr, countDelta = 1, notesDelta = 0, markDaily = false) {
+  if (!dateStr) return;
+  if (!state.activityLog || typeof state.activityLog !== 'object') state.activityLog = {};
+  const prev = state.activityLog[dateStr] || { count: 0, dailyDone: false, notes: 0 };
+  state.activityLog[dateStr] = {
+    count: Math.max(0, (prev.count || 0) + countDelta),
+    dailyDone: !!(prev.dailyDone || markDaily),
+    notes: Math.max(0, (prev.notes || 0) + notesDelta)
+  };
+}
+
+function backfillActivityLog() {
+  if (!state.activityLog || typeof state.activityLog !== 'object') state.activityLog = {};
+  if (state.activityBackfilled) return false;
+  Object.values(state.tasks || {}).forEach((rec) => {
+    if (!rec) return;
+    if (Array.isArray(rec.logs) && rec.logs.length > 0) {
+      rec.logs.forEach((l) => {
+        if (l && l.date) recordActivity(l.date, 1, l.note ? 1 : 0, false);
+      });
+    } else if (rec.lastDoneDate) {
+      recordActivity(rec.lastDoneDate, 1, 0, false);
+    }
+  });
+  if (state.dailyRewardDate) {
+    recordActivity(state.dailyRewardDate, 0, 0, true);
+    if ((state.activityLog[state.dailyRewardDate]?.count || 0) === 0) {
+      recordActivity(state.dailyRewardDate, 1, 0, true);
+    }
+  }
+  if (state.streak > 0 && state.lastStreakDate) {
+    const span = Math.min(state.streak, 140);
+    for (let i = 0; i < span; i++) {
+      const dStr = shiftDateStr(state.lastStreakDate, -i);
+      const prevCount = state.activityLog[dStr]?.count || 0;
+      recordActivity(dStr, prevCount === 0 ? 1 : 0, 0, true);
+    }
+  }
+  state.bestStreak = Math.max(state.bestStreak || 0, state.streak || 0);
+  state.activityBackfilled = true;
+  return true;
 }
 
 /* ==============================
@@ -354,6 +412,14 @@ function loadState() {
   if (state.activeFilter === 'event') state.activeFilter = '4';
   if (!Number.isFinite(Number(state.dayResetHour))) state.dayResetHour = 4;
   if (!Number.isFinite(Number(state.streakFreezes))) state.streakFreezes = 0;
+  if (!Number.isFinite(Number(state.bestStreak))) state.bestStreak = 0;
+  state.bestStreak = Math.max(state.bestStreak, state.streak || 0);
+  let dirty = backfillActivityLog();
+  if (!state.homeTabSeen) {
+    state.activeFilter = 'home';
+    state.homeTabSeen = true;
+    dirty = true;
+  }
   const today = getTodayStr();
   const yesterday = getTodayStr(-1);
   const missedGap = diffDays(state.lastStreakDate, today);
@@ -365,8 +431,9 @@ function loadState() {
     } else {
       state.streak = 0;
     }
-    saveState();
+    dirty = true;
   }
+  if (dirty) saveState();
 }
 
 function saveState() {
@@ -396,6 +463,7 @@ async function initApp() {
   initStaticIcons();
   updateHeaderStats();
   lastRenderedDate = getTodayStr();
+  selectedContribDate = lastRenderedDate;
 
   const cachedMd = localStorage.getItem(MD_CACHE_KEY);
   if (cachedMd) {
@@ -561,15 +629,19 @@ function getStatusNoteHtml(task) {
     if (d === 0) return `${getIcon('checkBadge', 'sm')} <span>今日完了（次は明後日）</span>`;
     if (d === 1) return `${getIcon('rest', 'sm')} <span>昨日完了（今日はお休み）</span>`;
   }
-  if (task.priority === 2 && record.lastDoneDate) {
+  if (task.priority === 2) {
+    if (!record.lastDoneDate) return `${getIcon('clock', 'sm')} <span>未記録（隔週リズムを作ろう）</span>`;
     const d = diffDays(record.lastDoneDate, todayStr);
-    if (d < 14) return `${getIcon('checkBadge', 'sm')} <span>${d}日前に完了（あと${14 - d}日）</span>`;
+    if (d === 0) return `${getIcon('checkCircle', 'sm')} <span>今日記録済み（累計 ${record.steps || 1}回）</span>`;
+    if (d < 14) return `${getIcon('checkCircle', 'sm')} <span>${d}日前に実施（目安まであと${14 - d}日）</span>`;
+    return `${getIcon('clock', 'sm')} <span>前回から${d}日経過（そろそろ再開目安）</span>`;
   }
   if (task.priority === 3) {
     const steps = record.steps || 0;
-    return steps > 0
-      ? `${getIcon('chart', 'sm')} <span>進捗回数: ${steps}回</span>`
-      : `${getIcon('sprout', 'sm')} <span>未着手</span>`;
+    if (steps === 0 && !record.lastDoneDate) return `${getIcon('sprout', 'sm')} <span>未着手（タップで記録・メモ）</span>`;
+    const d = record.lastDoneDate ? diffDays(record.lastDoneDate, todayStr) : 999;
+    const recentLabel = d === 0 ? '今日' : (d < 999 ? `${d}日前` : '記録あり');
+    return `${getIcon('chart', 'sm')} <span>累計 ${steps}回（最終: ${recentLabel}）</span>`;
   }
   if (task.priority === 4 && !isEventToday(task)) {
     const upper = task.text.toUpperCase();
@@ -599,6 +671,7 @@ function renderNavigationBar(groups) {
   const hasTodayEvent = groups.event.some(t => !isTaskDoneNow(t));
 
   const tabs = [
+    { key: 'home', icon: 'home', label: 'ホーム', theme: 'p-home', total: 0, count: 0 },
     { key: '0', icon: 'flame', label: 'Daily', theme: 'p-0', total: groups[0].length, count: countRemaining(groups[0]) },
     { key: '1', icon: 'repeat', label: '隔日', theme: 'p-1', total: groups[1].length, count: countRemaining(groups[1]) },
     { key: '2', icon: 'week', label: '隔週', theme: 'p-2', total: groups[2].length, count: countRemaining(groups[2]) },
@@ -710,7 +783,20 @@ function render() {
   }
   renderMdUpdateBanner();
 
+  const homeEl = document.getElementById('home-view');
+  const controlsEl = document.getElementById('controls-area');
   const container = document.getElementById('task-sections');
+  if (state.activeFilter === 'home') {
+    controlsEl.classList.add('hidden');
+    container.classList.add('hidden');
+    homeEl.classList.remove('hidden');
+    renderHomeView(tasks);
+    return;
+  }
+  homeEl.classList.add('hidden');
+  controlsEl.classList.remove('hidden');
+  container.classList.remove('hidden');
+
   container.innerHTML = '';
   currentVisibleCatKeys = [];
 
@@ -826,46 +912,111 @@ function render() {
 
       catTasks.forEach(task => {
         const done = isTaskDoneNow(task);
+        const record = state.tasks[task.id] || {};
+        const todayStr = getTodayStr();
         const card = document.createElement('div');
-        card.className = 'task-card'
-          + (task.isSubtask ? ' subtask' : '')
-          + (done ? ' done' : '')
-          + (sec.key === 'event' && !done ? ' event-active' : '');
-
         const mainHit = document.createElement('div');
         mainHit.className = 'task-main';
         mainHit.setAttribute('role', 'button');
         mainHit.setAttribute('tabindex', '0');
 
         const noteHtml = getStatusNoteHtml(task);
-        const eventBadge = sec.key === 'event'
-          ? `<span class="event-tag">${getIcon('bolt', 'sm')} 本日開催日！</span>` : '';
 
-        mainHit.innerHTML = `
-          <span class="check-btn" aria-hidden="true">${done ? '✓' : ''}</span>
-          <div class="task-body">
-            <div class="task-title">${escapeHtml(task.text)}</div>
-            ${(noteHtml || eventBadge) ? `<div class="task-meta">${eventBadge}${noteHtml ? `<span class="status-tag">${noteHtml}</span>` : ''}</div>` : ''}
-          </div>
-        `;
+        if (task.priority === 2) {
+          const d = record.lastDoneDate ? diffDays(record.lastDoneDate, todayStr) : 999;
+          const inCycle = !!(record.lastDoneDate && d < 14);
+          const latestLog = Array.isArray(record.logs) && record.logs.length > 0 ? record.logs[record.logs.length - 1] : null;
+          card.className = 'task-card cycle-card'
+            + (task.isSubtask ? ' subtask' : '')
+            + (inCycle ? ' cycle-ok' : ' cycle-due');
 
-        mainHit.onclick = () => onToggleTask(task, sec.key === 'event', card);
-        mainHit.onkeydown = (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onToggleTask(task, sec.key === 'event', card);
-          }
-        };
+          mainHit.innerHTML = `
+            <span class="cycle-badge" aria-hidden="true">${getIcon(inCycle ? 'checkCircle' : 'clock', 'sm')}</span>
+            <div class="task-body">
+              <div class="task-title">${escapeHtml(task.text)}</div>
+              <div class="task-meta"><span class="status-tag">${noteHtml}</span></div>
+              ${latestLog && latestLog.note ? `<div class="lt-note-preview">${escapeHtml(latestLog.note)}</div>` : ''}
+            </div>
+          `;
+          mainHit.onclick = () => openLogModal(task.id);
+          mainHit.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openLogModal(task.id);
+            }
+          };
+          card.appendChild(mainHit);
 
-        card.appendChild(mainHit);
+          const logBtn = document.createElement('button');
+          logBtn.type = 'button';
+          logBtn.className = 'log-open-btn';
+          logBtn.textContent = '記録';
+          logBtn.onclick = () => openLogModal(task.id);
+          card.appendChild(logBtn);
+        } else if (task.priority === 3) {
+          const latestLog = Array.isArray(record.logs) && record.logs.length > 0 ? record.logs[record.logs.length - 1] : null;
+          const target = Number(record.target) || 0;
+          const curVal = Number(record.progressValue) || 0;
+          const unit = record.unit ? ` ${escapeHtml(record.unit)}` : '';
+          const pct = target > 0 ? Math.min(100, Math.round((curVal / target) * 100)) : 0;
 
-        if (task.priority === 3 && !done) {
-          const stepBtn = document.createElement('button');
-          stepBtn.type = 'button';
-          stepBtn.className = 'progress-step-btn';
-          stepBtn.textContent = '+1 進捗';
-          stepBtn.onclick = () => onProgressLongTerm(task);
-          card.appendChild(stepBtn);
+          card.className = 'task-card longterm-card'
+            + (task.isSubtask ? ' subtask' : '')
+            + (done ? ' done' : '');
+
+          mainHit.innerHTML = `
+            <span class="lt-badge" aria-hidden="true">${done ? '✓' : getIcon('mountain', 'sm')}</span>
+            <div class="task-body">
+              <div class="task-title">${escapeHtml(task.text)}</div>
+              ${target > 0 ? `
+                <div class="lt-progress-wrap">
+                  <div class="lt-progress-track"><div class="lt-progress-fill" style="width:${pct}%"></div></div>
+                  <span class="lt-progress-label">${curVal} / ${target}${unit} (${pct}%)</span>
+                </div>
+              ` : ''}
+              <div class="task-meta"><span class="status-tag">${noteHtml}</span></div>
+              ${latestLog && latestLog.note ? `<div class="lt-note-preview">${escapeHtml(latestLog.note)}</div>` : ''}
+            </div>
+          `;
+          mainHit.onclick = () => openLogModal(task.id);
+          mainHit.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openLogModal(task.id);
+            }
+          };
+          card.appendChild(mainHit);
+
+          const logBtn = document.createElement('button');
+          logBtn.type = 'button';
+          logBtn.className = 'log-open-btn is-orange';
+          logBtn.textContent = done ? '詳細' : '+ 記録';
+          logBtn.onclick = () => openLogModal(task.id);
+          card.appendChild(logBtn);
+        } else {
+          card.className = 'task-card'
+            + (task.isSubtask ? ' subtask' : '')
+            + (done ? ' done' : '')
+            + (sec.key === 'event' && !done ? ' event-active' : '');
+
+          const eventBadge = sec.key === 'event'
+            ? `<span class="event-tag">${getIcon('bolt', 'sm')} 本日開催日！</span>` : '';
+
+          mainHit.innerHTML = `
+            <span class="check-btn" aria-hidden="true">${done ? '✓' : ''}</span>
+            <div class="task-body">
+              <div class="task-title">${escapeHtml(task.text)}</div>
+              ${(noteHtml || eventBadge) ? `<div class="task-meta">${eventBadge}${noteHtml ? `<span class="status-tag">${noteHtml}</span>` : ''}</div>` : ''}
+            </div>
+          `;
+          mainHit.onclick = () => onToggleTask(task, sec.key === 'event', card);
+          mainHit.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onToggleTask(task, sec.key === 'event', card);
+            }
+          };
+          card.appendChild(mainHit);
         }
 
         tasksWrap.appendChild(card);
@@ -931,6 +1082,7 @@ function onToggleTask(task, isTodayEvent, cardEl) {
   }
 
   state.tasks[task.id] = record;
+  if (!wasDone) recordActivity(todayStr, 1, 0, false);
   saveState();
 
   if (!wasDone) {
@@ -971,7 +1123,9 @@ function onToggleTask(task, isTodayEvent, cardEl) {
       if (state.lastStreakDate !== todayStr) {
         state.streak += 1;
         state.lastStreakDate = todayStr;
+        state.bestStreak = Math.max(state.bestStreak || 0, state.streak);
       }
+      recordActivity(todayStr, 0, 0, true);
       saveState();
       updateHeaderStats();
       giveReward('Daily コンプリート！', '今日のDailyタスクを全部やり切りました！連続記録更新！', 50, 'gold');
@@ -979,15 +1133,405 @@ function onToggleTask(task, isTodayEvent, cardEl) {
   }
 }
 
-function onProgressLongTerm(task) {
+/* ==============================
+   ホーム画面（Contributions & 継続サポート）
+   ============================== */
+function getContribLevel(entry) {
+  if (!entry) return 0;
+  const c = entry.count || 0;
+  if (c === 0 && !entry.dailyDone) return 0;
+  if (entry.dailyDone) {
+    if (c >= 7) return 4;
+    if (c >= 4) return 3;
+    return 2;
+  }
+  if (c >= 7) return 4;
+  if (c >= 4) return 3;
+  if (c >= 2) return 2;
+  return 1;
+}
+
+function renderHomeView(tasks) {
+  const homeEl = document.getElementById('home-view');
+  const todayStr = getTodayStr();
+  if (!selectedContribDate) selectedContribDate = todayStr;
+
+  const logMap = state.activityLog || {};
+  const activeDays = Object.values(logMap).filter(v => (v.count || 0) > 0 || v.dailyDone).length;
+  let recent7Actions = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = shiftDateStr(todayStr, -i);
+    recent7Actions += (logMap[d]?.count || 0);
+  }
+
+  const weeksCount = 20;
+  const todayDow = new Date(todayStr + 'T00:00:00').getDay();
+  const endOffset = 6 - todayDow;
+  const startStr = shiftDateStr(todayStr, -(weeksCount * 7 - 1 - endOffset));
+
+  let monthsHtml = '';
+  let weeksHtml = '';
+  let lastMonth = -1;
+
+  for (let w = 0; w < weeksCount; w++) {
+    const weekSun = shiftDateStr(startStr, w * 7);
+    const sunDate = new Date(weekSun + 'T00:00:00');
+    const m = sunDate.getMonth() + 1;
+    let monthLabel = '';
+    if (m !== lastMonth && weekSun <= todayStr) {
+      monthLabel = `${m}月`;
+      lastMonth = m;
+    }
+    monthsHtml += `<div class="contrib-month-col">${monthLabel}</div>`;
+
+    let cellsHtml = '';
+    for (let r = 0; r < 7; r++) {
+      const dStr = shiftDateStr(startStr, w * 7 + r);
+      if (dStr > todayStr) {
+        cellsHtml += `<div class="contrib-cell empty-future"></div>`;
+      } else {
+        const entry = logMap[dStr];
+        const lvl = getContribLevel(entry);
+        const sel = selectedContribDate === dStr ? ' selected' : '';
+        cellsHtml += `<button type="button" class="contrib-cell lvl-${lvl}${sel}" data-date="${dStr}" aria-label="${dStr}"></button>`;
+      }
+    }
+    weeksHtml += `<div class="contrib-week">${cellsHtml}</div>`;
+  }
+
+  const selEntry = logMap[selectedContribDate] || { count: 0, dailyDone: false, notes: 0 };
+  const selDetailText = `${selectedContribDate} : ${selEntry.count || 0} アクション`
+    + (selEntry.dailyDone ? '・Daily達成' : '')
+    + (selEntry.notes ? `・メモ ${selEntry.notes}件` : '');
+
+  homeEl.innerHTML = `
+    <section class="home-card">
+      <div class="home-card-header">
+        <div class="home-card-title">${getIcon('flame', 'md')}<span>学習ストリーク</span></div>
+        <span class="home-card-sub">Daily完了で連続記録+1</span>
+      </div>
+      <div class="home-stats-grid">
+        <div class="home-stat-box accent-orange">
+          ${getIcon(state.streak > 0 ? 'flame' : 'flameOff', 'lg')}
+          <div>
+            <div class="home-stat-val">${state.streak} 日</div>
+            <div class="home-stat-lbl">現在のストリーク</div>
+          </div>
+        </div>
+        <div class="home-stat-box">
+          ${getIcon('crown', 'lg')}
+          <div>
+            <div class="home-stat-val">${Math.max(state.bestStreak || 0, state.streak || 0)} 日</div>
+            <div class="home-stat-lbl">自己ベスト記録</div>
+          </div>
+        </div>
+        <div class="home-stat-box accent-green">
+          ${getIcon('calendar', 'lg')}
+          <div>
+            <div class="home-stat-val">${activeDays} 日</div>
+            <div class="home-stat-lbl">累計アクティブ日</div>
+          </div>
+        </div>
+        <div class="home-stat-box">
+          ${getIcon('chart', 'lg')}
+          <div>
+            <div class="home-stat-val">${recent7Actions} 回</div>
+            <div class="home-stat-lbl">直近7日のアクション</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-card">
+      <div class="home-card-header">
+        <div class="home-card-title">${getIcon('sprout', 'md')}<span>学習アクティビティ</span></div>
+        <span class="home-card-sub">過去20週間</span>
+      </div>
+      <div class="contrib-scroll" id="contrib-scroll">
+        <div class="contrib-graph">
+          <div class="contrib-months">${monthsHtml}</div>
+          <div class="contrib-body">
+            <div class="contrib-weekdays">
+              <span></span><span>月</span><span></span><span>水</span><span></span><span>金</span><span></span>
+            </div>
+            <div class="contrib-weeks">${weeksHtml}</div>
+          </div>
+        </div>
+      </div>
+      <div class="contrib-footer">
+        <div class="contrib-detail" id="contrib-detail">${escapeHtml(selDetailText)}</div>
+        <div class="contrib-legend">
+          <span>少</span>
+          <span class="contrib-cell lvl-0"></span>
+          <span class="contrib-cell lvl-1"></span>
+          <span class="contrib-cell lvl-2"></span>
+          <span class="contrib-cell lvl-3"></span>
+          <span class="contrib-cell lvl-4"></span>
+          <span>多</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-card">
+      <div class="home-card-header">
+        <div class="home-card-title">${getIcon('sparkles', 'md')}<span>そろそろ触れたい隔週・中長期</span></div>
+        <span class="home-card-sub">経過日数順</span>
+      </div>
+      <div class="pickup-list" id="home-pickup-list"></div>
+    </section>
+
+    <section class="home-card">
+      <div class="home-card-header">
+        <div class="home-card-title">${getIcon('notebook', 'md')}<span>最近の学習メモ</span></div>
+        <span class="home-card-sub">最新5件</span>
+      </div>
+      <div class="memo-feed" id="home-memo-feed"></div>
+    </section>
+  `;
+
+  homeEl.querySelectorAll('.contrib-cell[data-date]').forEach((cell) => {
+    cell.onclick = () => selectContribDate(cell.dataset.date);
+  });
+
+  const scrollBox = document.getElementById('contrib-scroll');
+  if (scrollBox) scrollBox.scrollLeft = scrollBox.scrollWidth;
+
+  // ピックアップ描画（隔週・中長期の未着手/ご無沙汰上位4件）
+  const pickupEl = document.getElementById('home-pickup-list');
+  const candidates = tasks
+    .filter(t => (t.priority === 2 || t.priority === 3) && !isTaskDoneNow(t))
+    .map(t => {
+      const rec = state.tasks[t.id] || {};
+      const days = rec.lastDoneDate ? diffDays(rec.lastDoneDate, todayStr) : 999;
+      return { task: t, days };
+    })
+    .sort((a, b) => b.days - a.days)
+    .slice(0, 4);
+
+  if (candidates.length === 0) {
+    pickupEl.innerHTML = `<div class="home-card-sub">今すぐ再開が必要な隔週・中長期目標はありません！</div>`;
+  } else {
+    candidates.forEach(({ task, days }) => {
+      const row = document.createElement('div');
+      row.className = 'pickup-item';
+      const daysText = days >= 999 ? '未着手' : (days === 0 ? '今日更新' : `${days}日経過`);
+      const pLabel = task.priority === 2 ? '隔週' : '中長期';
+      row.innerHTML = `
+        <div class="pickup-info">
+          <div class="pickup-meta"><span>${escapeHtml(task.category)}</span><span>•</span><span>${pLabel}</span><span>•</span><span>${daysText}</span></div>
+          <div class="pickup-title">${escapeHtml(task.text)}</div>
+        </div>
+      `;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'duo-btn small-btn blue';
+      btn.textContent = '記録';
+      btn.onclick = () => openLogModal(task.id);
+      row.appendChild(btn);
+      pickupEl.appendChild(row);
+    });
+  }
+
+  // 最近の学習メモ描画
+  const memoFeedEl = document.getElementById('home-memo-feed');
+  const allMemos = [];
+  tasks.forEach((task) => {
+    const rec = state.tasks[task.id];
+    if (!rec || !Array.isArray(rec.logs)) return;
+    rec.logs.forEach((l, idx) => {
+      if (l && (l.note || l.delta > 0)) {
+        allMemos.push({ task, log: l, idx });
+      }
+    });
+  });
+  allMemos.sort((a, b) => {
+    if (a.log.date !== b.log.date) return a.log.date < b.log.date ? 1 : -1;
+    return b.idx - a.idx;
+  });
+  const topMemos = allMemos.slice(0, 5);
+  if (topMemos.length === 0) {
+    memoFeedEl.innerHTML = `<div class="home-card-sub">隔週・中長期タスクの「記録」から一言メモを残すと、ここに振り返りが並びます。</div>`;
+  } else {
+    topMemos.forEach(({ task, log }) => {
+      const rec = state.tasks[task.id] || {};
+      const unit = rec.unit ? rec.unit : '';
+      const deltaStr = log.delta > 0 ? ` (+${log.delta}${unit})` : '';
+      const item = document.createElement('div');
+      item.className = 'memo-item';
+      item.innerHTML = `
+        <div class="memo-top">
+          <span>${escapeHtml(task.category)} / ${escapeHtml(task.text)}</span>
+          <span>${escapeHtml(log.date)}${escapeHtml(deltaStr)}</span>
+        </div>
+        <div class="memo-text">${escapeHtml(log.note || '進捗を記録しました')}</div>
+      `;
+      item.onclick = () => openLogModal(task.id);
+      memoFeedEl.appendChild(item);
+    });
+  }
+}
+
+function selectContribDate(dateStr) {
+  selectedContribDate = dateStr;
+  const homeEl = document.getElementById('home-view');
+  homeEl.querySelectorAll('.contrib-cell[data-date]').forEach((c) => {
+    c.classList.toggle('selected', c.dataset.date === dateStr);
+  });
+  const entry = (state.activityLog || {})[dateStr] || { count: 0, dailyDone: false, notes: 0 };
+  const detailEl = document.getElementById('contrib-detail');
+  if (detailEl) {
+    detailEl.textContent = `${dateStr} : ${entry.count || 0} アクション`
+      + (entry.dailyDone ? '・Daily達成' : '')
+      + (entry.notes ? `・メモ ${entry.notes}件` : '');
+  }
+}
+
+/* ==============================
+   隔週・中長期 学習ログモーダル
+   ============================== */
+function openLogModal(taskId) {
+  const { tasks } = parseGoalsMd(currentMdText);
+  const task = tasks.find(t => t.id === taskId);
+  if (!task) return;
+  activeLogTaskId = taskId;
+
+  const record = state.tasks[task.id] || {};
+  const pill = document.getElementById('log-priority-pill');
+  pill.textContent = task.priority === 2 ? '隔週リズム' : '中長期目標';
+  pill.className = 'log-priority-pill' + (task.priority === 2 ? ' is-cycle' : '');
+  document.getElementById('log-cat-label').textContent = task.category;
+  document.getElementById('log-task-title').textContent = task.text;
+
+  const steps = record.steps || 0;
+  const curVal = Number(record.progressValue) || 0;
+  const target = Number(record.target) || 0;
+  const unit = record.unit || '';
+  const lastDate = record.lastDoneDate || 'なし';
+  const summaryParts = [`累計回数: ${steps}回`, `最終記録: ${lastDate}`];
+  if (target > 0) summaryParts.push(`現在: ${curVal} / ${target}${unit ? ' ' + unit : ''}`);
+  document.getElementById('log-summary-box').textContent = summaryParts.join(' ／ ');
+
+  document.getElementById('log-delta-input').value = '1';
+  document.getElementById('log-note-input').value = '';
+  document.getElementById('log-current-input').value = curVal > 0 ? String(curVal) : '';
+  document.getElementById('log-target-input').value = target > 0 ? String(target) : '';
+  document.getElementById('log-unit-input').value = unit;
+  document.getElementById('log-target-details').open = false;
+
+  const historyEl = document.getElementById('log-history-list');
+  const logs = Array.isArray(record.logs) ? [...record.logs].reverse().slice(0, 8) : [];
+  if (logs.length === 0) {
+    historyEl.innerHTML = `<div class="home-card-sub">まだ詳細な記録はありません。最初の一歩を残しましょう！</div>`;
+  } else {
+    historyEl.innerHTML = logs.map((l) => {
+      const dText = l.delta > 0 ? `+${l.delta}${unit ? ' ' + unit : ''}` : 'メモのみ';
+      return `
+        <div class="log-history-item">
+          <div class="log-history-head"><span>${escapeHtml(l.date || '')}</span><span>${escapeHtml(dText)}</span></div>
+          <div class="log-history-note">${escapeHtml(l.note || '（記録）')}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const gradBtn = document.getElementById('log-graduate-btn');
+  if (task.priority === 3) {
+    gradBtn.classList.remove('hidden');
+    gradBtn.textContent = isTaskDoneNow(task) ? '進行中に戻す' : '完全達成にする';
+  } else {
+    gradBtn.classList.add('hidden');
+  }
+
+  openModalEl('log-modal');
+}
+
+function closeLogModal(fromPopstate = false) {
+  closeModalEl('log-modal', fromPopstate);
+}
+
+function addLogDelta(amount) {
+  const input = document.getElementById('log-delta-input');
+  const cur = Math.max(0, parseInt(input.value, 10) || 0);
+  input.value = String(cur + amount);
+}
+
+function saveLogEntry() {
+  const { tasks } = parseGoalsMd(currentMdText);
+  const task = tasks.find(t => t.id === activeLogTaskId);
+  if (!task) {
+    closeLogModal();
+    return;
+  }
+
   const todayStr = getTodayStr();
   const record = state.tasks[task.id] || {};
+  const delta = Math.max(0, parseInt(document.getElementById('log-delta-input').value, 10) || 0);
+  const note = document.getElementById('log-note-input').value.trim();
+  const curBaseRaw = document.getElementById('log-current-input').value.trim();
+  const targetRaw = document.getElementById('log-target-input').value.trim();
+  const unitRaw = document.getElementById('log-unit-input').value.trim();
+
+  const baseVal = curBaseRaw === '' ? (Number(record.progressValue) || 0) : Math.max(0, parseInt(curBaseRaw, 10) || 0);
+  const newTarget = targetRaw === '' ? 0 : Math.max(0, parseInt(targetRaw, 10) || 0);
+
+  record.progressValue = baseVal + delta;
+  if (newTarget > 0) record.target = newTarget;
+  else delete record.target;
+  if (unitRaw) record.unit = unitRaw;
+  else delete record.unit;
+
   record.steps = (record.steps || 0) + 1;
   record.lastDoneDate = todayStr;
+  if (!Array.isArray(record.logs)) record.logs = [];
+  record.logs.push({ date: todayStr, delta, note });
+  if (record.logs.length > 50) record.logs = record.logs.slice(-50);
+
+  const shouldReward = record.lastLogRewardDate !== todayStr;
+  if (shouldReward) record.lastLogRewardDate = todayStr;
+
+  state.tasks[task.id] = record;
+  recordActivity(todayStr, 1, note ? 1 : 0, false);
+  saveState();
+  closeLogModal();
+  render();
+
+  if (shouldReward) {
+    const gems = task.priority === 2 ? 20 : 15;
+    const title = task.priority === 2 ? '隔週リズムを記録！' : '中長期目標が進捗！';
+    giveReward(title, `「${task.text}」を記録しました（累計 ${record.steps} 回）！`, gems, 'sapphire');
+  } else {
+    playSound('check');
+    spawnBurst(window.innerWidth / 2, window.innerHeight * 0.45, 16, false);
+  }
+}
+
+function toggleGraduateLongTerm() {
+  const { tasks } = parseGoalsMd(currentMdText);
+  const task = tasks.find(t => t.id === activeLogTaskId);
+  if (!task || task.priority !== 3) return;
+
+  const todayStr = getTodayStr();
+  const record = state.tasks[task.id] || {};
+  const wasDone = isTaskDoneNow(task);
+  if (task.mdChecked) record.mdUnchecked = wasDone;
+  record.donePermanent = !wasDone;
+  if (!wasDone) {
+    record.lastDoneDate = todayStr;
+    recordActivity(todayStr, 1, 0, false);
+  }
   state.tasks[task.id] = record;
   saveState();
+  closeLogModal();
   render();
-  giveReward('中長期目標が進捗！', `「${task.text}」をコツコツ前進（累計 ${record.steps} 回）！`, 15, 'sapphire');
+
+  if (!wasDone && !record.rewardedPermanent) {
+    record.rewardedPermanent = true;
+    state.tasks[task.id] = record;
+    saveState();
+    giveReward('中長期目標クリア！', `「${task.text}」をやり遂げました！`, 60, 'sapphire');
+  } else if (!wasDone) {
+    playSound('check');
+  }
 }
 
 /* ==============================
@@ -1209,6 +1753,7 @@ function changeDayResetHour(val) {
   state.dayResetHour = hour;
   saveState();
   lastRenderedDate = getTodayStr();
+  selectedContribDate = lastRenderedDate;
   render();
 }
 function exportBackupData() {
@@ -1267,6 +1812,8 @@ window.addEventListener('popstate', () => {
     closeEditorModal(true);
   } else if (!document.getElementById('settings-modal').classList.contains('hidden')) {
     closeSettingsModal(true);
+  } else if (!document.getElementById('log-modal').classList.contains('hidden')) {
+    closeLogModal(true);
   }
 });
 
@@ -1275,6 +1822,7 @@ document.addEventListener('visibilitychange', () => {
   const today = getTodayStr();
   if (lastRenderedDate && today !== lastRenderedDate) {
     lastRenderedDate = today;
+    selectedContribDate = today;
     loadState();
     updateHeaderStats();
     render();
