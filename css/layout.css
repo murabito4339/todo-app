@@ -1,0 +1,265 @@
+/* layout.css : メイン領域・各種バナー・表示切替チップ・ボトムナビ */
+
+/* メイン */
+main {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 12px 16px;
+}
+
+/* 目標バナー（主張を抑えたクリーンなスタイル） */
+.goal-banner {
+  background: #F3FDE8;
+  color: #367A02;
+  border: 2px solid #CBEFA9;
+  padding: 9px 12px;
+  border-radius: 14px;
+  font-weight: 800;
+  font-size: 0.86rem;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.35;
+}
+
+/* 本日イベント通知バナー（他タブ閲覧時のみ表示） */
+.today-event-alert {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #FFF3F3;
+  border: 2px solid #FFBDBD;
+  border-bottom: 3px solid #FF8A8A;
+  color: #C92A2A;
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.08s;
+}
+.today-event-alert:active { transform: translateY(2px); }
+.today-event-alert-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.today-event-alert-cta {
+  font-size: 0.75rem;
+  background: var(--duo-red);
+  color: #FFFFFF;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* goals.md 更新通知バナー */
+.md-update-alert {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #E8F8FE;
+  border: 2px solid #93E4FF;
+  border-bottom: 3px solid var(--duo-blue);
+  color: var(--duo-blue-dark);
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.md-update-alert-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.md-update-alert-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+/* サブコントロール */
+.controls-area { margin-bottom: 12px; }
+.sub-controls { display: flex; gap: 8px; justify-content: flex-end; }
+.toggle-chip {
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #F7F7F7;
+  color: var(--text-sub);
+  border: 1.5px solid var(--duo-gray);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.toggle-chip.active {
+  background: #FFF4E5;
+  color: var(--duo-orange-dark);
+  border-color: var(--duo-orange);
+}
+.hidden { display: none !important; }
+
+/* 優先度順 ボトムナビゲーションバー（固定） */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #FFFFFF;
+  border-top: 2px solid var(--duo-gray);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.05);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 30;
+}
+
+.bottom-nav-inner {
+  max-width: 600px;
+  margin: 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 6px 5px 7px;
+}
+
+.nav-tab {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 1px;
+  border-radius: 12px;
+  background: transparent;
+  border: 2px solid transparent;
+  color: var(--text-sub);
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.08s, background-color 0.15s, border-color 0.15s;
+}
+.nav-tab:active { transform: translateY(2px); }
+
+.nav-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+}
+
+.nav-label {
+  font-size: 0.61rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  line-height: 1.15;
+}
+
+.nav-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #EFEFEF;
+  color: var(--text-sub);
+  font-size: 0.58rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.nav-badge.done-all {
+  background: var(--duo-green);
+  color: #FFFFFF;
+}
+.nav-tab.has-today-event:not(.active) .nav-badge {
+  background: var(--duo-red);
+  color: #FFFFFF;
+}
+.nav-tab.has-today-event:not(.active) .nav-label {
+  color: var(--duo-red);
+}
+
+/* アクティブ時のテーマカラー */
+.nav-tab.active {
+  border-bottom-width: 3px;
+}
+
+.nav-tab.active.p-home {
+  background: #F1FCE6;
+  border-color: var(--duo-green);
+  border-bottom-color: var(--duo-green-dark);
+  color: var(--duo-green-dark);
+}
+
+.nav-tab.active.p-0 {
+  background: #F1FCE6;
+  border-color: var(--duo-green);
+  border-bottom-color: var(--duo-green-dark);
+  color: var(--duo-green-dark);
+}
+.nav-tab.active.p-0 .nav-badge:not(.done-all) { background: var(--duo-green); color: #FFF; }
+
+.nav-tab.active.p-1 {
+  background: #E8F8FE;
+  border-color: var(--duo-blue);
+  border-bottom-color: var(--duo-blue-dark);
+  color: var(--duo-blue-dark);
+}
+.nav-tab.active.p-1 .nav-badge:not(.done-all) { background: var(--duo-blue); color: #FFF; }
+
+.nav-tab.active.p-2 {
+  background: #F6ECFF;
+  border-color: var(--duo-purple);
+  border-bottom-color: #9333EA;
+  color: #7E22CE;
+}
+.nav-tab.active.p-2 .nav-badge:not(.done-all) { background: #9333EA; color: #FFF; }
+
+.nav-tab.active.p-3 {
+  background: #FFF4E5;
+  border-color: var(--duo-orange);
+  border-bottom-color: var(--duo-orange-dark);
+  color: var(--duo-orange-dark);
+}
+.nav-tab.active.p-3 .nav-badge:not(.done-all) { background: var(--duo-orange); color: #FFF; }
+
+.nav-tab.active.p-4 {
+  background: #F3F4F6;
+  border-color: #777777;
+  border-bottom-color: #4B5563;
+  color: #3C3C3C;
+}
+.nav-tab.active.p-4.has-today-event {
+  background: #FFF0F0;
+  border-color: var(--duo-red);
+  border-bottom-color: #D33131;
+  color: #D33131;
+}
+.nav-tab.active.p-4 .nav-badge:not(.done-all) { background: #555555; color: #FFF; }
+.nav-tab.active.p-4.has-today-event .nav-badge:not(.done-all) { background: var(--duo-red); color: #FFF; }
+
+.nav-tab.active.p-all {
+  background: #E8F8FE;
+  border-color: var(--duo-blue);
+  border-bottom-color: var(--duo-blue-dark);
+  color: var(--duo-blue-dark);
+}
+.nav-tab.active.p-all .nav-badge:not(.done-all) { background: var(--duo-blue); color: #FFF; }

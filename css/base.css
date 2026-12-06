@@ -1,0 +1,57 @@
+/* base.css : カラー変数・リセット・演出用Canvas・SVGアイコン共通サイズ */
+
+:root {
+  --duo-green: #58CC02;
+  --duo-green-dark: #46A302;
+  --duo-blue: #1CB0F6;
+  --duo-blue-dark: #1899D6;
+  --duo-gold: #FFC800;
+  --duo-orange: #FF9600;
+  --duo-orange-dark: #CC7800;
+  --duo-red: #FF4B4B;
+  --duo-purple: #CE82FF;
+  --duo-gray: #E5E5E5;
+  --duo-gray-dark: #AFAFAF;
+  --text-main: #3C3C3C;
+  --text-sub: #777777;
+  --bg: #FFFFFF;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+button, .task-main, .section-header, .category-header, .toggle-chip, .nav-tab, .chest-container {
+  touch-action: manipulation;
+}
+
+body {
+  margin: 0;
+  font-family: 'Nunito', 'M PLUS Rounded 1c', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg);
+  color: var(--text-main);
+  padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+}
+
+/* パーティクルCanvas（画面最前面・タップ透過） */
+#fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 200;
+}
+
+/* SVGアイコン共通サイズ */
+.svg-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.svg-icon svg { width: 100%; height: 100%; display: block; }
+.svg-icon.sm { width: 15px; height: 15px; }
+.svg-icon.md { width: 20px; height: 20px; }
+.svg-icon.lg { width: 22px; height: 22px; }
+.svg-icon.xl { width: 52px; height: 52px; }

@@ -1,0 +1,48 @@
+/* buttons.css : Duolingo風の立体ボタン（duo-btn 系） */
+
+.duo-btn {
+  font-family: inherit;
+  font-weight: 800;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  color: white;
+  transition: transform 0.08s;
+}
+.duo-btn:active { transform: translateY(2px); }
+
+.btn-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.small-btn {
+  padding: 6px 11px;
+  font-size: 0.78rem;
+  border-bottom: 3px solid rgba(0,0,0,0.2);
+}
+.icon-btn {
+  padding: 6px 9px;
+  background: #F7F7F7;
+  color: var(--text-main);
+  border: 2px solid var(--duo-gray);
+  border-bottom: 3px solid var(--duo-gray-dark);
+  display: inline-flex;
+  align-items: center;
+}
+.large-btn {
+  width: 100%;
+  padding: 14px;
+  font-size: 1.05rem;
+  border-bottom: 4px solid rgba(0,0,0,0.2);
+}
+
+.duo-btn.green { background: var(--duo-green); border-bottom-color: var(--duo-green-dark); }
+.duo-btn.blue { background: var(--duo-blue); border-bottom-color: var(--duo-blue-dark); }
+.duo-btn.orange { background: var(--duo-orange); border-bottom-color: var(--duo-orange-dark); }
+.duo-btn.gray {
+  background: #F7F7F7;
+  color: var(--text-sub);
+  border: 2px solid var(--duo-gray);
+  border-bottom: 3px solid var(--duo-gray-dark);
+}

@@ -1,5 +1,3 @@
-### ① `agent.md`（AI引き継ぎ・開発仕様書）
-
 # AGENT.md - Study Quest 開発引き継ぎ仕様書
 
 このファイルは、AIコーディングアシスタントがこのプロジェクトの設計思想・仕様・制約を即座に理解し、一貫性を保ったまま機能追加や修正を行うためのドキュメントです。
@@ -17,29 +15,67 @@
 ## 2. ファイル構成と役割（関心の分離）
 ※ **`index.html` 内に目標データ（Markdown）をハードコードせず、必ず `goals.md` に分離すること。**
 
-| ファイル名 | 役割 |
+| ファイル / フォルダ | 役割 |
 | :--- | :--- |
-| `index.html` | UIの骨格。ステータスバー、進捗バー、フィルタバー、各モーダル、`#fx-canvas`（最前面演出用）を配置。 |
-| `style.css` | Duolingo風の立体デザイン、3階層カードスタイル、宝箱・サンバーストのCSSアニメーション。 |
-| `icons.js` | **自作SVGアイコン集 (`SVG_PATHS`, `getIcon`) および3色宝箱SVG (`getChestSvg`)**。 |
-| `app.js` | Markdownパーサー、重要度(0〜4)の完了/自動リセット判定、OMC/ABC日時判定、Canvasパーティクル＆Flying Gems演出、Web Audio API効果音、状態管理。 |
-| `goals.md` | ユーザーの目標・タスクリスト本体（外部から `fetch('./goals.md')` で読み込む）。 |
+| `index.html` | UIの骨格。ステータスバー、進捗バー、各モーダル、全画面セレブレーション、`#fx-canvas`（最前面演出用）。CSS / JS の読み込み順もここで決まる。 |
+| `css/` | 画面パーツごとのスタイル（下表）。 |
+| `js/` | 機能ごとのスクリプト（下表）。ビルドなしの通常の `<script>` で、関数・変数はグローバルに共有される。 |
+| `goals.md` | ユーザーの目標・タスクリスト本体（`fetch('./goals.md')` で読み込む）。 |
 | `manifest.json` | PWAマニフェスト（`display: "standalone"`, `theme_color: "#58CC02"`）。 |
-| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v8`。 |
+| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v9`。 |
 | `icon-192.png` / `icon-512.png` | PWAインストール要件用のアプリアイコン画像。 |
+
+### `js/`（`index.html` での読み込み順）
+| 順 | ファイル | 役割 |
+| :---: | :--- | :--- |
+| 1 | `config.js` | 定数（`STATE_KEY`, `FREEZE_COST`, `MODAL_IDS`, `STREAK_MILESTONES` など）、`state` の初期値、グローバル変数。**他のファイルより必ず先に読み込む。** |
+| 2 | `utils.js` | `getTodayStr` などの日付計算、`escapeHtml`、`haptic`（振動）、`prefersReducedMotion`。 |
+| 3 | `icons.js` | 自作SVGアイコン集（`SVG_PATHS`, `getIcon`）、宝箱（`getChestSvg`）、マスコット（`getMascotSvg`）、大きな炎（`getBigFlameSvg`）、氷の盾（`getBigShieldSvg`）。 |
+| 4 | `storage.js` | `loadState` / `saveState`、活動ログ（`recordActivity`）、**Streak Freezeの自動消費**、バックアップの書き出し・読み込み。 |
+| 5 | `audio.js` | Web Audio APIの効果音（`playSound`, `playTones`）。 |
+| 6 | `fx.js` | Canvasパーティクル（`spawnBurst`, `spawnEmbers`, `spawnIceShards`）と飛行Gem（`spawnFlyingGems`）。 |
+| 7 | `markdown.js` | `goals.md` の取得・更新チェック・パース（`parseGoalsMd`）。 |
+| 8 | `tasks.js` | 完了判定（`isTaskDoneNow`, `isEventToday`）、状態表示、チェック時の処理（`onToggleTask`）。 |
+| 9 | `render.js` | タスク一覧・ボトムナビ・バナーの描画（`render`）と表示切替。 |
+| 10 | `home.js` | ホーム画面（Contributionsグラフ・継続サポート）。 |
+| 11 | `log-modal.js` | 隔週・中長期タスクの学習ログモーダル。 |
+| 12 | `reward.js` | 宝箱モーダル（`giveReward`, `showRewardStep`, `claimReward`）とヘッダーへのGem飛行（`flyGemsToHeader`）。 |
+| 13 | `celebration.js` | 演出キュー（`queueCelebration`）と全画面セレブレーション（`showCelebrateScreen`, `advanceCelebration`）。 |
+| 14 | `header.js` | ヘッダーの数値更新（`updateHeaderStats`）、静的アイコンの初期化。 |
+| 15 | `modals.js` | モーダル共通（`openModalEl` / `closeModalEl`）、予定・MD編集・設定・ショップ、戻るボタン（`popstate`）対応。 |
+| 16 | `main.js` | `initApp` によるアプリ起動、日付変更の検知、Service Worker登録。**必ず最後に読み込む。** |
+
+### `css/`
+| ファイル | 役割 |
+| :--- | :--- |
+| `base.css` | カラー変数（`:root`）、リセット、`#fx-canvas`、SVGアイコンのサイズ。 |
+| `buttons.css` | 立体ボタン（`.duo-btn` 系）。 |
+| `header.css` | 上部ステータスバーとDaily進捗バー。 |
+| `layout.css` | メイン領域・各種バナー・表示切替チップ・ボトムナビ。 |
+| `tasks.css` | 3階層のタスク一覧。 |
+| `modals.css` | モーダル共通・予定 / MD編集 / 設定・ショップ。 |
+| `reward.css` | 宝箱モーダルとGem受け取り演出。 |
+| `home.css` | ホーム画面とContributionsグラフ。 |
+| `log-modal.css` | 隔週・中長期カードと学習ログモーダル。 |
+| `celebration.css` | 全画面セレブレーション（ストリーク / 節目 / Streak Freeze）。 |
+
+### ファイルを追加・分割するときのルール
+- 新しい `js/*.js` / `css/*.css` を作ったら、`index.html` の読み込みタグと `sw.js` の `URLS_TO_CACHE` の両方に追加する。
+- トップレベルで他ファイルの変数を**読み込み時に**参照するコードは、参照先より後のファイルに置く（関数の中から呼ぶだけなら順番は関係ない）。
+- HTMLの `onclick="..."` から呼ばれる関数があるため、ES Modules（`type="module"`）には変えない。変える場合は `window` への公開が必要。
 
 ---
 
 ## 3. デザイン＆実装の絶対ルール（AIへの制約）
 1. **標準絵文字（Emoji）の使用禁止**:
-   - UI・アイコン・ご褒美演出にはOS標準の絵文字を使わず、すべて `icons.js` 内の自作フラットポリゴンSVG（またはCanvas描画）を使用すること。
-   - 新しいアイコンを追加する場合は `icons.js` の `SVG_PATHS` に追加する。
+   - UI・アイコン・ご褒美演出にはOS標準の絵文字を使わず、すべて `js/icons.js` 内の自作フラットポリゴンSVG（またはCanvas描画）を使用すること。
+   - 新しいアイコンを追加する場合は `js/icons.js` の `SVG_PATHS` に追加する。
    - SVG内に `<linearGradient id="...">` を使うと、画面上に複数箇所配置・非表示切替した際にID衝突で透明になるバグが起きるため、**単色ポリゴンの塗り分け（フラット＆クリスプ表現）** を維持すること。
 2. **Duolingo風UIテイストの維持**:
    - カラーパレット: Green `#58CC02`, Blue `#1CB0F6`, Gold `#FFC800`, Orange `#FF9600`, Red `#FF4B4B`, Purple `#CE82FF`, Border `#E5E5E5`。
    - ボタン・カードは角丸（`12px〜16px`）＋太めの下ボーダー（`border-bottom: 3px〜4px`）＋押下時 `translateY(2px)` の立体感を持たせる。
 3. **日付処理のタイムゾーン注意**:
-   - `toISOString()`（UTC）は使用禁止（日本時間で朝9時まで日付がズレるため）。必ず `app.js` の `getTodayStr()`（`state.dayResetHour` 考慮済み・ローカルタイム基準の `YYYY-MM-DD` 文字列）を使うこと。
+   - `toISOString()`（UTC）は使用禁止（日本時間で朝9時まで日付がズレるため）。必ず `js/utils.js` の `getTodayStr()`（`state.dayResetHour` 考慮済み・ローカルタイム基準の `YYYY-MM-DD` 文字列）を使うこと。
 4. **Service Worker更新ルール**:
    - 新しいファイルを追加したり JS/CSS を大きく更新した際は、必ず `sw.js` の `CACHE_NAME`（例: `v6` → `v7`）を更新し、`URLS_TO_CACHE` に漏れがないか確認すること。
 
@@ -90,110 +126,51 @@
     "activeFilter": "0",
     "hideCompleted": false,
     "collapsed": {},
+    "bestStreak": 0,
+    "activityLog": { "YYYY-MM-DD": { "count": 0, "dailyDone": false, "notes": 0, "frozen": false } },
+    "pendingFreezeNotice": { "used": 1, "before": 2, "after": 1, "dates": ["YYYY-MM-DD"], "streak": 12 },
     "tasks": {
       "教科::タスク名": { "lastDoneDate": "YYYY-MM-DD", "steps": 0, "donePermanent": false }
     }
   }
   ```
+- `activityLog[日付].frozen` はStreak Freezeで守った日（カレンダーとContributionsで水色表示）。
+- `pendingFreezeNotice` は `loadState()` でフリーズを消費したときだけ入り、起動後に「記録を守りました」画面を出したら削除される。
 - `study_quest_md_v1`: アプリ内で編集または `fetch('./goals.md')` で取得したMarkdownテキストのキャッシュ。
 
 ---
 
-## 7. Gem受け取り演出仕様
-`giveReward(title, desc, gemAmount, chestVariant)` → `claimReward()` で実行：
-1. 背景に回転サンバースト（`.sunburst-bg`）を表示し、閉じた宝箱SVGがシェイク（`shake` 音）。
-2. `620ms` 後に蓋が開き（`.opened`）、光柱・ヒーローGem出現＋Canvasパーティクル爆発（`spawnBurst`）＋ファンファーレ（`open` 音）＋Gem数値の高速カウントアップ（`tick` 音）。
-3. 「うけとる！」ボタン押下で、モーダルからヘッダーの `#gem-icon` めがけて2次ベジェ曲線で複数のGemが飛行（`spawnFlyingGems`）し、到着ごとに数値加算＋バウンス＋上昇音（`gemHit` 音）。
+## 7. 演出仕様
+
+### 7-1. 演出キュー
+演出はすべて `queueCelebration(step)` に積み、1つ終わるごとに次を再生する（`finishCelebration()`）。
+`giveReward()` もキュー経由で宝箱を出すため、宝箱 → ストリーク → 節目の順番が崩れない。
+
+| `step.type` | 画面 | 発生タイミング |
+| :--- | :--- | :--- |
+| `reward` | 宝箱モーダル | Daily全完了・中長期達成・イベント参加など |
+| `streak` | ストリーク画面（炎の点火 → 数字ロール → 今週カレンダーの今日が埋まる） | Daily全完了でストリーク+1 |
+| `milestone` | 節目画面（マスコット＋バッジ＋ボーナスGem） | ストリークが `STREAK_MILESTONES` の日数に到達 |
+| `freezeUsed` | 氷の盾が割れる → 休んだ日が氷マスに → 残数が減る | 起動時・日付変更時に `pendingFreezeNotice` があれば |
+| `freezeBought` | 盾が回転して装備される | ショップで購入 |
+
+- ストリーク画面を見せるまで、ヘッダーの数字は `displayStreakOverride` で前の値のまま据え置く（フリーズ数は `displayFreezeOverride`）。
+- 「つづける」ボタンは演出が終わるまで非表示（`.btn-wait`）。タイマーは `celebrationLater()` で登録し、画面を閉じるときにまとめて解除する。
+- 動きを減らす設定（`prefers-reduced-motion`）がオンなら、待ち時間を短くしアニメーションをほぼ無効にする。
+
+### 7-2. 宝箱とGem
+1. 回転サンバースト（`.sunburst-bg`）の上で宝箱がシェイク（`shake` 音）。
+2. `620ms` 後に蓋が開き、ヒーローGem＋パーティクル（`spawnBurst`）＋ファンファーレ（`open` 音）＋カウントアップ（`tick` 音）。
+3. 「うけとる！」で `flyGemsToHeader()` がヘッダーの `#gem-icon` へGemを飛ばし、着弾ごとに数値加算＋バウンス（`gemHit` 音）。節目画面のボーナスGemも同じ関数を使う。
+
+### 7-3. マスコット
+- オリジナルキャラクター「ホムラ」（炎の精）。`getMascotSvg(mood)` で `happy` / `cheer` / `relieved` / `wow` の表情を出し分ける。
+- 他社の既存キャラクターは使わない。差し替える場合は `getMascotSvg()` の戻り値だけを変える。
 
 ---
 
 ## 8. 今後の拡張アイデア（未実装）
-- 貯めたGem（💎）を消費して使える「ご褒美ショップ」機能。
-- 教科ごとの累計達成回数やストリークカレンダーの可視化。
-- デバイスのバックアップ用 JSON エクスポート/インポート機能。
-```
-
----
-
-### ② `readme.md`（使い方・セットアップガイド）
-
-```markdown
-# Study Quest 📚💎
-
-Markdownで書いた学習計画（`goals.md`）を読み込み、Androidスマホでアプリ（PWA）として進捗管理できるDuolingo風のタスク管理アプリです。
-
-## 主な特徴
-- **Markdown完全分離**: 目標リストは `goals.md` に書くだけ。アプリ内から直接編集や再読み込みも可能。
-- **重要度別の3階層表示**: `優先度 (0〜4)` ＞ `教科` ＞ `タスク` の階層構造＋絞り込みタブ・折りたたみ対応で見やすい設計。
-- **スマートな自動リセット**:
-  - **Daily (`0`)**: 毎日自動で未完了に戻る。
-  - **隔日 (`1`)**: 完了した翌日は「お休み」、明後日に自動復活。
-  - **隔週 (`2`)**: 14日ごとに自動復活。
-  - **中長期 (`3`)**: 「+1 進捗」ボタンで日々の前進を記録可能。
-  - **定期イベント (`4`)**: OMC・ABCの開催日（設定した日付・ABCは土曜自動判定）になると最上部に特別ミッションとして表示。
-- **ご褒美宝箱＆Gem演出**: Daily全クリ・イベント参戦・中長期の進捗で3種類の宝箱が開き、獲得したGemがカウンターへ飛ぶアニメーション＆効果音付き。
-- **完全オリジナルSVG**: 絵文字に頼らず、すべてのアイコンと宝箱を専用SVGで描画。
-
----
-
-## ファイル構成
-- `index.html` : メイン画面
-- `style.css` : Duolingo風デザイン＆アニメーション
-- `icons.js` : オリジナルSVGアイコン＆宝箱イラスト
-- `app.js` : アプリロジック・演出制御
-- `goals.md` : 自分のやるべきことリスト（Markdown）
-- `manifest.json` / `sw.js` : Android PWA化・オフライン対応ファイル
-- `icon-192.png` / `icon-512.png` : アプリアイコン（※各自用意）
-
----
-
-## `goals.md` の書き方ルール
-
-行の末尾に半角スペース（または句点の後）＋ **数字（`0`〜`4`）** を付けて優先度を指定します。
-
-```markdown
-# やるべきこと
-
-**目標: 今年中には基礎を終わらせる**
-
-## 数学
-- [ ] 青チャート IIICを10問進める 0
-- [ ] 過去問演習 1
-  - [ ] 第1問を解く
-- [ ] 参考書を読み進める 3
-- [ ] OMCに参加する 4
-```
-
-* `0`: Daily（毎日）
-* `1`: 隔日（2日に1回）
-* `2`: 隔週（14日に1回）
-* `3`: 中長期目標（進捗+1で記録／終わったらチェック）
-* `4`: 定期イベント（OMC / ABC）
-* 行頭に半角スペース2つ以上を入れると、子タスク（インデント表示）になります。
-
----
-
-## セットアップ＆Androidへのインストール方法
-
-> ⚠️ `goals.md` を外部ファイルとして読み込むため、PC上で `index.html` を直接ダブルクリック（`file://`）しても動作しません。GitHub Pages または VS Code の Live Server 経由で開いてください。
-
-1. **アイコン画像を準備**
-   - `192×192px` の `icon-192.png` と、`512×512px` の `icon-512.png` を同じフォルダに置きます。
-2. **GitHub Pages で公開**
-   - GitHubで新しい **Public** リポジトリを作成し、全ファイルをアップロードします。
-   - `Settings` ＞ `Pages` ＞ Branch を `main` に設定して Save します。
-   - 発行された `https://ユーザー名.github.io/リポジトリ名/` にアクセスします。
-3. **Android にインストール**
-   - Androidスマホの Chrome で上記URLを開きます。
-   - 右上メニュー（`⋮`）＞ **「アプリをインストール」**（または「ホーム画面に追加」）をタップします。
-
----
-
-## `goals.md` を更新したときの反映方法
-GitHub上の `goals.md` を書き換えたあと、スマホ側のアプリに最新リストを取り込みたい場合は：
-1. アプリ右上の **「📝 MD」** ボタンをタップ
-2. 右上の **「goals.mdを再読込」** をタップ
-
-※これまでの 🔥ストリーク数や 💎ジェム数、過去の進捗履歴は消えずに保持されます。
-
----
+- ヘッダーの炎を常時ゆらす／その日のDaily未達成時に脈打たせる。
+- Gem演出の強化（着弾時の「+15」表示、Gemのきらめき、加速するカウントアップ）。
+- ストリークが途切れたときの画面と、再点火の演出。
+- タスクをチェックしたときのコンボ表示・進捗バーの光。

@@ -1,0 +1,403 @@
+/* render.js : タスク一覧・ボトムナビ・バナーの描画と表示切替 */
+
+function renderNavigationBar(groups) {
+  const nav = document.getElementById('priority-nav');
+  const countRemaining = (arr) => arr.filter(t => !isTaskDoneNow(t)).length;
+
+  const eventCombined = [...groups.event, ...groups[4]];
+  const hasTodayEvent = groups.event.some(t => !isTaskDoneNow(t));
+
+  const tabs = [
+    { key: 'home', icon: 'home', label: 'ホーム', theme: 'p-home', total: 0, count: 0 },
+    { key: '0', icon: 'flame', label: 'Daily', theme: 'p-0', total: groups[0].length, count: countRemaining(groups[0]) },
+    { key: '1', icon: 'repeat', label: '隔日', theme: 'p-1', total: groups[1].length, count: countRemaining(groups[1]) },
+    { key: '2', icon: 'week', label: '隔週', theme: 'p-2', total: groups[2].length, count: countRemaining(groups[2]) },
+    { key: '3', icon: 'mountain', label: '中長期', theme: 'p-3', total: groups[3].length, count: countRemaining(groups[3]) },
+    {
+      key: '4',
+      icon: hasTodayEvent ? 'bolt' : 'trophy',
+      label: 'イベント',
+      theme: 'p-4' + (hasTodayEvent ? ' has-today-event' : ''),
+      total: eventCombined.length,
+      count: hasTodayEvent ? countRemaining(groups.event) : countRemaining(eventCombined)
+    },
+    {
+      key: 'all',
+      icon: 'layers',
+      label: 'すべて',
+      theme: 'p-all',
+      total: Object.values(groups).flat().length,
+      count: Object.values(groups).flat().filter(t => !isTaskDoneNow(t)).length
+    }
+  ];
+
+  nav.innerHTML = '';
+  tabs.forEach(tab => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `nav-tab ${tab.theme}` + (state.activeFilter === tab.key ? ' active' : '');
+
+    const isDoneAll = tab.total > 0 && tab.count === 0;
+    const badgeHtml = isDoneAll
+      ? `<span class="nav-badge done-all">✓</span>`
+      : (tab.total > 0 ? `<span class="nav-badge">${tab.count}</span>` : '');
+
+    btn.innerHTML = `
+      ${badgeHtml}
+      <div class="nav-icon-wrap">${getIcon(tab.icon, 'md')}</div>
+      <span class="nav-label">${tab.label}</span>
+    `;
+    btn.onclick = () => {
+      state.activeFilter = tab.key;
+      saveState();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    nav.appendChild(btn);
+  });
+
+  const hideBtn = document.getElementById('hide-done-btn');
+  hideBtn.classList.toggle('active', state.hideCompleted);
+  hideBtn.innerHTML = `${getIcon('eye', 'sm')} <span>${state.hideCompleted ? '完了済みを非表示中' : '完了済みを隠す'}</span>`;
+}
+
+function renderMdUpdateBanner() {
+  const el = document.getElementById('md-update-banner');
+  if (!el) return;
+  if (!pendingRemoteMdText) {
+    el.innerHTML = '';
+    return;
+  }
+  el.innerHTML = `
+    <div class="md-update-alert">
+      <span class="md-update-alert-left">
+        ${getIcon('refresh', 'sm')}
+        <span>最新の goals.md があります（編集中データあり）</span>
+      </span>
+      <div class="md-update-alert-actions">
+        <button type="button" class="duo-btn small-btn blue" onclick="applyPendingRemoteMd()">反映</button>
+        <button type="button" class="duo-btn small-btn gray" onclick="dismissPendingRemoteMd()">閉じる</button>
+      </div>
+    </div>
+  `;
+}
+
+function render() {
+  lastRenderedDate = getTodayStr();
+  const { bannerText, tasks } = parseGoalsMd(currentMdText);
+  document.getElementById('goal-banner').innerHTML = `${getIcon('target', 'lg')} <span>${escapeHtml(bannerText)}</span>`;
+
+  const groups = { event: [], 0: [], 1: [], 2: [], 3: [], 4: [] };
+  tasks.forEach(t => {
+    if (t.priority === 4 && isEventToday(t)) groups.event.push(t);
+    else groups[t.priority].push(t);
+  });
+
+  const dailyTotal = groups[0].length;
+  const dailyDone = groups[0].filter(t => isTaskDoneNow(t)).length;
+  const percent = dailyTotal === 0 ? 0 : Math.round((dailyDone / dailyTotal) * 100);
+  document.getElementById('daily-progress-fill').style.width = `${percent}%`;
+  document.getElementById('daily-progress-text').textContent = `Daily ${dailyDone}/${dailyTotal}`;
+
+  renderNavigationBar(groups);
+
+  // 他タブ閲覧中に未完了の当日イベントがある場合はジャンプバナーを表示
+  const alertEl = document.getElementById('today-event-banner');
+  const remainingTodayEvents = groups.event.filter(t => !isTaskDoneNow(t));
+  if (remainingTodayEvents.length > 0 && state.activeFilter !== '4' && state.activeFilter !== 'all') {
+    const names = remainingTodayEvents.map(t => escapeHtml(t.text)).join(' / ');
+    alertEl.innerHTML = `
+      <button type="button" class="today-event-alert" onclick="jumpToEventsTab()">
+        <span class="today-event-alert-left">
+          ${getIcon('bolt', 'sm')}
+          <span>本日開催: ${names}</span>
+        </span>
+        <span class="today-event-alert-cta">確認 →</span>
+      </button>
+    `;
+  } else {
+    alertEl.innerHTML = '';
+  }
+  renderMdUpdateBanner();
+
+  const homeEl = document.getElementById('home-view');
+  const controlsEl = document.getElementById('controls-area');
+  const container = document.getElementById('task-sections');
+  if (state.activeFilter === 'home') {
+    controlsEl.classList.add('hidden');
+    container.classList.add('hidden');
+    homeEl.classList.remove('hidden');
+    renderHomeView(tasks);
+    return;
+  }
+  homeEl.classList.add('hidden');
+  controlsEl.classList.remove('hidden');
+  container.classList.remove('hidden');
+
+  container.innerHTML = '';
+  currentVisibleCatKeys = [];
+
+  const sectionDefs = [
+    { key: 'event', icon: 'bolt', title: '本日開催！特別ミッション', badge: 'TODAY', cls: 'p-event' },
+    { key: 0, icon: 'flame', title: 'Daily タスク', badge: '優先度 0', cls: 'p-0' },
+    { key: 1, icon: 'repeat', title: '隔日タスク', badge: '優先度 1', cls: 'p-1' },
+    { key: 2, icon: 'week', title: '隔週タスク', badge: '優先度 2', cls: 'p-2' },
+    { key: 3, icon: 'mountain', title: '中長期目標', badge: '優先度 3', cls: 'p-3' },
+    { key: 4, icon: 'trophy', title: '定期イベント（予定日外）', badge: '優先度 4', cls: 'p-4' }
+  ];
+
+  const isSingleView = state.activeFilter !== 'all';
+  let renderedCount = 0;
+  let hasAnyTaskInSelectedFilter = false;
+
+  sectionDefs.forEach(sec => {
+    if (isSingleView) {
+      if (state.activeFilter === '4') {
+        if (sec.key !== 'event' && sec.key !== 4) return;
+      } else if (String(sec.key) !== state.activeFilter) {
+        return;
+      }
+    }
+
+    const allInSec = groups[sec.key];
+    if (allInSec.length === 0) return;
+    hasAnyTaskInSelectedFilter = true;
+
+    const visibleInSec = state.hideCompleted ? allInSec.filter(t => !isTaskDoneNow(t)) : allInSec;
+    if (visibleInSec.length === 0) return;
+    renderedCount++;
+
+    const doneInSec = allInSec.filter(t => isTaskDoneNow(t)).length;
+    const secKey = `sec::${sec.key}`;
+    const isSecCollapsed = isSingleView ? false : !!state.collapsed[secKey];
+
+    // 単一タブ時は重複するセクションヘッダーを省略（イベントタブで当日開催があるときだけ区別のため表示）
+    const showSectionHeader = !isSingleView || (state.activeFilter === '4' && groups.event.length > 0);
+
+    const secEl = document.createElement('section');
+    secEl.className = `priority-section ${sec.cls}`
+      + (isSingleView ? ' single-view' : '')
+      + (isSecCollapsed ? ' collapsed' : '');
+
+    if (showSectionHeader) {
+      const secHeader = document.createElement('div');
+      secHeader.className = 'section-header';
+      secHeader.innerHTML = `
+        <div class="section-title">
+          <span class="arrow-icon">▼</span>
+          ${getIcon(sec.icon, 'md')}
+          <span>${sec.title}</span>
+          <span class="section-badge">${sec.badge}</span>
+        </div>
+        <div class="section-right">
+          <span class="section-count">${doneInSec} / ${allInSec.length}</span>
+        </div>
+      `;
+      if (!isSingleView) {
+        secHeader.onclick = () => {
+          state.collapsed[secKey] = !state.collapsed[secKey];
+          saveState();
+          secEl.classList.toggle('collapsed');
+        };
+      }
+      secEl.appendChild(secHeader);
+    }
+
+    const secBody = document.createElement('div');
+    secBody.className = 'section-body';
+
+    const catMap = new Map();
+    visibleInSec.forEach(t => {
+      if (!catMap.has(t.category)) catMap.set(t.category, []);
+      catMap.get(t.category).push(t);
+    });
+
+    catMap.forEach((catTasks, catName) => {
+      const allCatTasks = allInSec.filter(t => t.category === catName);
+      const doneCatCount = allCatTasks.filter(t => isTaskDoneNow(t)).length;
+      const isCatAllDone = doneCatCount === allCatTasks.length;
+
+      const catKey = `cat::${sec.key}::${catName}`;
+      currentVisibleCatKeys.push(catKey);
+      const isCatCollapsed = !!state.collapsed[catKey];
+      const iconName = CATEGORY_ICON_MAP[catName] || 'folder';
+
+      const catGroup = document.createElement('div');
+      catGroup.className = 'category-group' + (isCatAllDone ? ' all-done' : '') + (isCatCollapsed ? ' collapsed' : '');
+
+      const catHeader = document.createElement('div');
+      catHeader.className = 'category-header';
+      catHeader.innerHTML = `
+        <div class="category-name">
+          ${getIcon(iconName, 'md')}
+          <span>${escapeHtml(catName)}</span>
+        </div>
+        <div class="category-right">
+          <span class="cat-progress">${isCatAllDone ? '✓ 完了' : `${doneCatCount} / ${allCatTasks.length}`}</span>
+          <span class="cat-arrow">▼</span>
+        </div>
+      `;
+      catHeader.onclick = () => {
+        state.collapsed[catKey] = !state.collapsed[catKey];
+        saveState();
+        catGroup.classList.toggle('collapsed');
+      };
+      catGroup.appendChild(catHeader);
+
+      const tasksWrap = document.createElement('div');
+      tasksWrap.className = 'category-tasks';
+
+      catTasks.forEach(task => {
+        const done = isTaskDoneNow(task);
+        const record = state.tasks[task.id] || {};
+        const todayStr = getTodayStr();
+        const card = document.createElement('div');
+        const mainHit = document.createElement('div');
+        mainHit.className = 'task-main';
+        mainHit.setAttribute('role', 'button');
+        mainHit.setAttribute('tabindex', '0');
+
+        const noteHtml = getStatusNoteHtml(task);
+
+        if (task.priority === 2) {
+          const d = record.lastDoneDate ? diffDays(record.lastDoneDate, todayStr) : 999;
+          const inCycle = !!(record.lastDoneDate && d < 14);
+          const latestLog = Array.isArray(record.logs) && record.logs.length > 0 ? record.logs[record.logs.length - 1] : null;
+          card.className = 'task-card cycle-card'
+            + (task.isSubtask ? ' subtask' : '')
+            + (inCycle ? ' cycle-ok' : ' cycle-due');
+
+          mainHit.innerHTML = `
+            <span class="cycle-badge" aria-hidden="true">${getIcon(inCycle ? 'checkCircle' : 'clock', 'sm')}</span>
+            <div class="task-body">
+              <div class="task-title">${escapeHtml(task.text)}</div>
+              <div class="task-meta"><span class="status-tag">${noteHtml}</span></div>
+              ${latestLog && latestLog.note ? `<div class="lt-note-preview">${escapeHtml(latestLog.note)}</div>` : ''}
+            </div>
+          `;
+          mainHit.onclick = () => openLogModal(task.id);
+          mainHit.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openLogModal(task.id);
+            }
+          };
+          card.appendChild(mainHit);
+
+          const logBtn = document.createElement('button');
+          logBtn.type = 'button';
+          logBtn.className = 'log-open-btn';
+          logBtn.textContent = '記録';
+          logBtn.onclick = () => openLogModal(task.id);
+          card.appendChild(logBtn);
+        } else if (task.priority === 3) {
+          const latestLog = Array.isArray(record.logs) && record.logs.length > 0 ? record.logs[record.logs.length - 1] : null;
+          const target = Number(record.target) || 0;
+          const curVal = Number(record.progressValue) || 0;
+          const unit = record.unit ? ` ${escapeHtml(record.unit)}` : '';
+          const pct = target > 0 ? Math.min(100, Math.round((curVal / target) * 100)) : 0;
+
+          card.className = 'task-card longterm-card'
+            + (task.isSubtask ? ' subtask' : '')
+            + (done ? ' done' : '');
+
+          mainHit.innerHTML = `
+            <span class="lt-badge" aria-hidden="true">${done ? '✓' : getIcon('mountain', 'sm')}</span>
+            <div class="task-body">
+              <div class="task-title">${escapeHtml(task.text)}</div>
+              ${target > 0 ? `
+                <div class="lt-progress-wrap">
+                  <div class="lt-progress-track"><div class="lt-progress-fill" style="width:${pct}%"></div></div>
+                  <span class="lt-progress-label">${curVal} / ${target}${unit} (${pct}%)</span>
+                </div>
+              ` : ''}
+              <div class="task-meta"><span class="status-tag">${noteHtml}</span></div>
+              ${latestLog && latestLog.note ? `<div class="lt-note-preview">${escapeHtml(latestLog.note)}</div>` : ''}
+            </div>
+          `;
+          mainHit.onclick = () => openLogModal(task.id);
+          mainHit.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openLogModal(task.id);
+            }
+          };
+          card.appendChild(mainHit);
+
+          const logBtn = document.createElement('button');
+          logBtn.type = 'button';
+          logBtn.className = 'log-open-btn is-orange';
+          logBtn.textContent = done ? '詳細' : '+ 記録';
+          logBtn.onclick = () => openLogModal(task.id);
+          card.appendChild(logBtn);
+        } else {
+          card.className = 'task-card'
+            + (task.isSubtask ? ' subtask' : '')
+            + (done ? ' done' : '')
+            + (sec.key === 'event' && !done ? ' event-active' : '');
+
+          const eventBadge = sec.key === 'event'
+            ? `<span class="event-tag">${getIcon('bolt', 'sm')} 本日開催日！</span>` : '';
+
+          mainHit.innerHTML = `
+            <span class="check-btn" aria-hidden="true">${done ? '✓' : ''}</span>
+            <div class="task-body">
+              <div class="task-title">${escapeHtml(task.text)}</div>
+              ${(noteHtml || eventBadge) ? `<div class="task-meta">${eventBadge}${noteHtml ? `<span class="status-tag">${noteHtml}</span>` : ''}</div>` : ''}
+            </div>
+          `;
+          mainHit.onclick = () => onToggleTask(task, sec.key === 'event', card);
+          mainHit.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onToggleTask(task, sec.key === 'event', card);
+            }
+          };
+          card.appendChild(mainHit);
+        }
+
+        tasksWrap.appendChild(card);
+      });
+
+      catGroup.appendChild(tasksWrap);
+      secBody.appendChild(catGroup);
+    });
+
+    secEl.appendChild(secBody);
+    container.appendChild(secEl);
+  });
+
+  if (renderedCount === 0) {
+    const emptyText = hasAnyTaskInSelectedFilter
+      ? '表示中のタスクはすべて完了しています！'
+      : 'この優先度のタスクはありません';
+    container.innerHTML = `<div class="empty-msg">${getIcon('trophy', 'xl')}<span>${emptyText}</span></div>`;
+  }
+}
+
+function jumpToEventsTab() {
+  state.activeFilter = '4';
+  saveState();
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleHideCompleted() {
+  state.hideCompleted = !state.hideCompleted;
+  saveState();
+  render();
+}
+
+function toggleAllCollapse() {
+  if (state.activeFilter === 'all') {
+    const keys = ['event', 0, 1, 2, 3, 4].map(k => `sec::${k}`);
+    const anyOpen = keys.some(k => !state.collapsed[k]);
+    keys.forEach(k => { state.collapsed[k] = anyOpen; });
+  } else {
+    if (currentVisibleCatKeys.length === 0) return;
+    const anyOpen = currentVisibleCatKeys.some(k => !state.collapsed[k]);
+    currentVisibleCatKeys.forEach(k => { state.collapsed[k] = anyOpen; });
+  }
+  saveState();
+  render();
+}

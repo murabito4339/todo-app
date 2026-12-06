@@ -1,0 +1,218 @@
+/* log-modal.css : 隔週・中長期カードと学習ログモーダル */
+
+/* ==============================
+   隔週・中長期 非二値カード & ログモーダル
+   ============================== */
+.task-card.cycle-card.cycle-ok {
+  background: #F8FCFF;
+  border-color: #BBE6FA;
+  border-bottom-color: #8FD4F4;
+}
+.task-card.cycle-card.cycle-due {
+  border-color: #FFD8A8;
+  border-bottom-color: #FFB366;
+}
+
+.cycle-badge, .lt-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.cycle-badge { background: #E8F8FE; }
+.lt-badge { background: #FFF4E5; font-weight: 800; color: white; }
+.task-card.longterm-card.done .lt-badge { background: var(--duo-green); }
+
+.lt-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.lt-progress-track {
+  flex: 1;
+  height: 8px;
+  background: #EFEFEF;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.lt-progress-fill {
+  height: 100%;
+  background: var(--duo-orange);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+.task-card.done .lt-progress-fill { background: var(--duo-green); }
+.lt-progress-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--duo-orange-dark);
+  white-space: nowrap;
+}
+
+.lt-note-preview {
+  margin-top: 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-sub);
+  background: #F5F6F8;
+  border-left: 3px solid var(--duo-orange);
+  padding: 4px 8px;
+  border-radius: 6px;
+  line-height: 1.35;
+}
+
+.log-open-btn {
+  margin-right: 12px;
+  background: var(--duo-blue);
+  border: none;
+  border-bottom: 3px solid var(--duo-blue-dark);
+  color: white;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 7px 11px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.log-open-btn:active { transform: translateY(2px); }
+.log-open-btn.is-orange {
+  background: var(--duo-orange);
+  border-bottom-color: var(--duo-orange-dark);
+}
+
+.log-modal-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.log-priority-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  background: var(--duo-orange);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.log-priority-pill.is-cycle { background: #9333EA; }
+.log-cat-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-sub);
+}
+.log-summary-box {
+  background: #F8FAFC;
+  border: 1.5px solid #E5E7EB;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 12px;
+  line-height: 1.45;
+}
+.log-delta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.log-delta-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--duo-gray);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.log-quick-btns { display: flex; gap: 5px; }
+
+#log-note-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--duo-gray);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.log-target-details {
+  margin-bottom: 12px;
+  background: #FAFAFA;
+  border: 1.5px solid #EAEAEA;
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.log-target-details summary {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-sub);
+  cursor: pointer;
+}
+.log-target-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.log-target-grid label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-sub);
+  margin-bottom: 3px;
+}
+.log-target-grid input {
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 2px solid var(--duo-gray);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.log-history-section { margin-bottom: 14px; }
+.log-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.log-history-item {
+  background: #F9FAFB;
+  border: 1.5px solid #ECEEEF;
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+}
+.log-history-head {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 800;
+  color: var(--text-sub);
+  margin-bottom: 2px;
+}
+.log-history-note {
+  color: var(--text-main);
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.log-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
