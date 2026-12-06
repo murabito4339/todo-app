@@ -147,6 +147,7 @@ function buildTaskCard(task, opts = {}) {
   mainHit.setAttribute('tabindex', '0');
 
   const noteHtml = getStatusNoteHtml(task);
+  const detailHtml = task.detail ? `<div class="task-detail">${escapeHtml(task.detail)}</div>` : '';
   const catHtml = opts.showCategory
     ? `<span class="task-cat-label">${getIcon(CATEGORY_ICON_MAP[task.category] || 'folder', 'sm')}<span>${escapeHtml(task.category)}</span></span>`
     : '';
@@ -172,7 +173,7 @@ function buildTaskCard(task, opts = {}) {
       <span class="cycle-badge" aria-hidden="true">${getIcon(inCycle ? 'checkCircle' : 'clock', 'sm')}</span>
       <div class="task-body">
         ${catHtml}
-        <div class="task-title">${escapeHtml(task.text)}</div>
+        <div class="task-title">${escapeHtml(task.text)}</div>${detailHtml}
         <div class="task-meta"><span class="status-tag">${noteHtml}</span></div>
         ${notePreview}
       </div>
@@ -197,7 +198,7 @@ function buildTaskCard(task, opts = {}) {
       <span class="lt-badge" aria-hidden="true">${done ? getIcon('check', 'sm') : getIcon('mountain', 'sm')}</span>
       <div class="task-body">
         ${catHtml}
-        <div class="task-title">${escapeHtml(task.text)}</div>
+        <div class="task-title">${escapeHtml(task.text)}</div>${detailHtml}
         ${target > 0 ? `
           <div class="lt-progress-wrap">
             <div class="lt-progress-track"><div class="lt-progress-fill" style="width:${pct}%"></div></div>
@@ -228,7 +229,7 @@ function buildTaskCard(task, opts = {}) {
       <span class="check-btn" aria-hidden="true">${done ? getIcon('check', 'sm') : ''}</span>
       <div class="task-body">
         ${catHtml}
-        <div class="task-title">${escapeHtml(task.text)}</div>
+        <div class="task-title">${escapeHtml(task.text)}</div>${detailHtml}
         ${(noteHtml || eventBadge) ? `<div class="task-meta">${eventBadge}${noteHtml ? `<span class="status-tag">${noteHtml}</span>` : ''}</div>` : ''}
       </div>
     `;
@@ -416,6 +417,7 @@ function renderTodayPicker(el, tasks, bannerText) {
             <span class="picker-check" aria-hidden="true">${on ? getIcon('check', 'sm') : ''}</span>
             <span class="picker-text">
               <span class="picker-title">${escapeHtml(t.text)}</span>
+              ${t.detail ? `<span class="picker-detail">${escapeHtml(t.detail)}</span>` : ''}
               <span class="picker-meta">${escapeHtml(t.category)}・${PRIORITY_META[t.priority].short}</span>
             </span>
           </button>`;

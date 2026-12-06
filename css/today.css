@@ -339,3 +339,23 @@
 
 /* ヘッダーは数値と設定ボタンだけの1行にする */
 .stats-row { margin-bottom: 0; }
+
+/* タスク名は最大2行、説明（goals.md の字下げ行）は1行に収める */
+.task-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.task-detail,
+.picker-detail {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-sub);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.picker-text { flex: 1; }
+.task-card.done .task-detail { color: var(--text-muted); }
