@@ -7,7 +7,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 6px 2px 8px;
-  border-bottom: 2px solid var(--border-soft);
+  border-bottom: 2px solid #EEEEEE;
   cursor: pointer;
   user-select: none;
   margin-bottom: 12px;
@@ -39,7 +39,7 @@
   color: var(--on-bright);
   font-weight: 800;
 }
-.p-event .section-badge { background: var(--duo-red-fill); color: #FFFFFF; }
+.p-event .section-badge { background: var(--duo-red-ink); color: #FFFFFF; }
 .p-0 .section-badge { background: var(--duo-green); }
 .p-1 .section-badge { background: var(--duo-blue); }
 .p-2 .section-badge { background: var(--duo-purple); }
@@ -63,7 +63,7 @@
 .category-name {
   font-size: 0.86rem;
   font-weight: 800;
-  color: var(--text-main);
+  color: #4B5563;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -90,8 +90,8 @@
   font-weight: 800;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--surface-3);
-  color: var(--text-main);
+  background: #F0F2F4;
+  color: #555;
 }
 .category-group.all-done .cat-progress { background: var(--duo-green); color: var(--on-bright); }
 
@@ -99,7 +99,7 @@
 .task-card {
   display: flex;
   align-items: center;
-  background: var(--surface);
+  background: #FFFFFF;
   border: 2px solid var(--duo-gray);
   border-bottom: 4px solid var(--duo-gray);
   border-radius: 14px;
@@ -114,16 +114,16 @@
 .task-card.event-active {
   border-color: var(--duo-red);
   border-bottom-color: #D33131;
-  background: var(--tint-red);
+  background: #FFF6F6;
 }
 .task-card.done {
-  background: var(--surface-2);
-  border-color: var(--border-soft);
-  border-bottom: 2px solid var(--duo-gray);
+  background: #FAFAFA;
+  border-color: #EEEEEE;
+  border-bottom: 2px solid #E5E5E5;
 }
 .task-card.done .task-title {
   text-decoration: line-through;
-  color: var(--text-muted);
+  color: #9A9A9A;
 }
 
 /* カード内メイン領域（タップ領域を最大化） */
@@ -146,7 +146,7 @@
   height: 26px;
   border-radius: 8px;
   border: 2px solid var(--duo-gray-dark);
-  background: var(--surface);
+  background: white;
   flex-shrink: 0;
   display: flex;
   align-items: center;

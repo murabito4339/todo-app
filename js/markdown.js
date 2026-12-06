@@ -57,7 +57,6 @@ function parseGoalsMd(mdText) {
   let currentCategory = 'その他';
   let lastParentPriority = 0;
   let lastParentBody = '';
-  let lastTask = null;
   const parsedTasks = [];
 
   lines.forEach((rawLine) => {
@@ -70,15 +69,6 @@ function parseGoalsMd(mdText) {
     }
     if (trimmed.startsWith('## ')) {
       currentCategory = trimmed.slice(3).trim();
-      lastTask = null;
-      return;
-    }
-
-    // チェックボックスのない字下げ行（`  - 説明`）は、直前のタスクの説明として扱う
-    const detailMatch = rawLine.match(/^\s{2,}[-*]\s+(?!\[[ xX]\]\s)(.+)$/);
-    if (detailMatch && lastTask) {
-      const text = detailMatch[1].trim();
-      lastTask.detail = lastTask.detail ? `${lastTask.detail} / ${text}` : text;
       return;
     }
 
@@ -115,16 +105,14 @@ function parseGoalsMd(mdText) {
         state.tasks[id] = { ...state.tasks[legacyId] };
       }
 
-      lastTask = {
+      parsedTasks.push({
         id,
         category: currentCategory,
         text: body,
-        detail: '',
         priority,
         isSubtask,
         mdChecked
-      };
-      parsedTasks.push(lastTask);
+      });
     }
   });
 
