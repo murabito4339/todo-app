@@ -2,7 +2,9 @@
 
 function renderNavigationBar(groups) {
   const nav = document.getElementById('priority-nav');
-  const countRemaining = (arr) => arr.filter(t => !isTaskDoneNow(t)).length;
+  // 件数には「まとめ」（子タスクを持つ親）を数えない
+  const countRemaining = (arr) => arr.filter(t => !t.isGroup && !isTaskDoneNow(t)).length;
+  const countAll = (arr) => arr.filter(t => !t.isGroup).length;
 
   // イベント（優先度4）はホームにまとめた。開催日は「ホーム」に赤いバッジを出す
   const hasTodayEvent = groups.event.some(t => !isTaskDoneNow(t));
@@ -13,13 +15,13 @@ function renderNavigationBar(groups) {
       icon: 'home',
       label: 'ホーム',
       theme: 'p-home' + (hasTodayEvent ? ' has-today-event' : ''),
-      total: groups.event.length,
+      total: countAll(groups.event),
       count: countRemaining(groups.event)
     },
-    { key: '0', icon: 'flame', label: 'Daily', theme: 'p-0', total: groups[0].length, count: countRemaining(groups[0]) },
-    { key: '1', icon: 'repeat', label: '隔日', theme: 'p-1', total: groups[1].length, count: countRemaining(groups[1]) },
-    { key: '2', icon: 'week', label: '隔週', theme: 'p-2', total: groups[2].length, count: countRemaining(groups[2]) },
-    { key: '3', icon: 'mountain', label: '中長期', theme: 'p-3', total: groups[3].length, count: countRemaining(groups[3]) }
+    { key: '0', icon: 'flame', label: 'Daily', theme: 'p-0', total: countAll(groups[0]), count: countRemaining(groups[0]) },
+    { key: '1', icon: 'repeat', label: '隔日', theme: 'p-1', total: countAll(groups[1]), count: countRemaining(groups[1]) },
+    { key: '2', icon: 'week', label: '隔週', theme: 'p-2', total: countAll(groups[2]), count: countRemaining(groups[2]) },
+    { key: '3', icon: 'mountain', label: '中長期', theme: 'p-3', total: countAll(groups[3]), count: countRemaining(groups[3]) }
   ];
 
   nav.innerHTML = '';
@@ -85,8 +87,8 @@ function render() {
     else groups[t.priority].push(t);
   });
 
-  const dailyTotal = groups[0].length;
-  const dailyDone = groups[0].filter(t => isTaskDoneNow(t)).length;
+  const dailyTotal = groups[0].filter(t => !t.isGroup).length;
+  const dailyDone = groups[0].filter(t => !t.isGroup && isTaskDoneNow(t)).length;
   const percent = dailyTotal === 0 ? 0 : Math.round((dailyDone / dailyTotal) * 100);
   document.getElementById('daily-progress-fill').style.width = `${percent}%`;
   document.getElementById('daily-progress-text').textContent = `Daily ${dailyDone}/${dailyTotal}`;
@@ -169,7 +171,7 @@ function render() {
     if (visibleInSec.length === 0) return;
     renderedCount++;
 
-    const doneInSec = allInSec.filter(t => isTaskDoneNow(t)).length;
+    const doneInSec = allInSec.filter(t => !t.isGroup && isTaskDoneNow(t)).length;
     const secKey = `sec::${sec.key}`;
     // 既定は閉じた状態。本日開催のイベントだけは目立たせるため開いておく
     const isSecCollapsed = isSingleView ? false : (sec.key !== 'event' && !state.expanded[secKey]);
@@ -193,7 +195,7 @@ function render() {
           <span class="section-badge">${sec.badge}</span>
         </div>
         <div class="section-right">
-          <span class="section-count">${doneInSec} / ${allInSec.length}</span>
+          <span class="section-count">${doneInSec} / ${allInSec.filter(t => !t.isGroup).length}</span>
         </div>
       `;
       if (!isSingleView) {
@@ -217,7 +219,7 @@ function render() {
     });
 
     catMap.forEach((catTasks, catName) => {
-      const allCatTasks = allInSec.filter(t => t.category === catName);
+      const allCatTasks = allInSec.filter(t => t.category === catName && !t.isGroup);
       const doneCatCount = allCatTasks.filter(t => isTaskDoneNow(t)).length;
       const isCatAllDone = doneCatCount === allCatTasks.length;
 
@@ -272,7 +274,26 @@ function render() {
 
         const noteHtml = getStatusNoteHtml(task);
 
-        if (task.priority === 2) {
+        if (task.isGroup) {
+          // まとめ：子タスクの進み具合だけを表示（タップしても何もしない）
+          const kids = task.children;
+          const kidsDone = kids.filter(c => isTaskDoneNow(c)).length;
+          const pct = Math.round(kidsDone / kids.length * 100);
+          card.className = 'task-card group-card' + (done ? ' done' : '');
+          mainHit.removeAttribute('role');
+          mainHit.removeAttribute('tabindex');
+          mainHit.innerHTML = `
+            <span class="group-badge" aria-hidden="true">${getIcon(done ? 'check' : 'layers', 'sm')}</span>
+            <div class="task-body">
+              <div class="task-title">${escapeHtml(task.text)}</div>${task.detail ? `<div class="task-detail">${escapeHtml(task.detail)}</div>` : ''}
+              <div class="group-progress" aria-label="${kids.length}件中${kidsDone}件完了">
+                <div class="group-progress-track"><div class="group-progress-fill" style="width:${pct}%"></div></div>
+                <span class="group-progress-label">${kidsDone} / ${kids.length}</span>
+              </div>
+            </div>
+          `;
+          card.appendChild(mainHit);
+        } else if (task.priority === 2) {
           const d = record.lastDoneDate ? diffDays(record.lastDoneDate, todayStr) : 999;
           const inCycle = !!(record.lastDoneDate && d < 14);
           const latestLog = Array.isArray(record.logs) && record.logs.length > 0 ? record.logs[record.logs.length - 1] : null;

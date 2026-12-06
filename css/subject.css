@@ -191,3 +191,30 @@
 /* ホームタブ：開催日は赤いバッジ */
 .nav-tab.p-home.has-today-event:not(.active) .nav-badge { background: var(--duo-red-ink); color: #FFFFFF; }
 .home-event-row.done .check-btn { background: var(--duo-green); border-color: var(--duo-green-dark); }
+
+/* ---------- まとめ（子タスクを持つ親タスク） ---------- */
+.task-card.group-card {
+  background: #F7F7F7;
+  border-style: dashed;
+  border-bottom-style: solid;
+}
+.task-card.group-card .task-main { cursor: default; }
+.task-card.group-card .task-main:active { opacity: 1; }
+.group-badge {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFFFFF;
+  border: 2px solid var(--duo-gray);
+  color: var(--text-sub);
+  margin-top: 1px;
+}
+.task-card.group-card.done .group-badge { background: var(--duo-green); border-color: var(--duo-green-dark); color: var(--on-bright); }
+.group-progress { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.group-progress-track { flex: 1; height: 8px; border-radius: 999px; background: #E5E5E5; overflow: hidden; }
+.group-progress-fill { height: 100%; border-radius: 999px; background: var(--duo-green); }
+.group-progress-label { font-size: 0.74rem; font-weight: 800; color: var(--text-sub); }

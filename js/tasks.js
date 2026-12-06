@@ -12,6 +12,7 @@ function isEventToday(task) {
 }
 
 function isTaskDoneNow(task) {
+  if (task.isGroup) return task.children.every(c => isTaskDoneNow(c));
   const record = state.tasks[task.id] || {};
   if (task.mdChecked && !record.mdUnchecked) return true;
   const todayStr = getTodayStr();
@@ -28,6 +29,7 @@ function isTaskDoneNow(task) {
 const STATUS_SOON_DAYS = 3;
 
 function getStatusNoteHtml(task) {
+  if (task.isGroup) return '';
   const record = state.tasks[task.id] || {};
   const todayStr = getTodayStr();
   if (task.mdChecked && !record.mdUnchecked) {
@@ -65,6 +67,7 @@ function getStatusNoteHtml(task) {
 }
 
 function onToggleTask(task, isTodayEvent, cardEl) {
+  if (task.isGroup) return; // まとめのタスクは子タスクの完了で決まる
   const todayStr = getTodayStr();
   const prevRecord = state.tasks[task.id] ? { ...state.tasks[task.id] } : null;
   const record = state.tasks[task.id] || {};
@@ -139,7 +142,7 @@ function onToggleTask(task, isTodayEvent, cardEl) {
 
     // Dailyを全部終えた日は「パーフェクト」として Gold宝箱で祝う
     const { tasks } = parseGoalsMd(currentMdText);
-    const dailies = tasks.filter(t => t.priority === 0);
+    const dailies = tasks.filter(t => t.priority === 0 && !t.isGroup);
     const allDailyDone = dailies.length > 0 && dailies.every(t => isTaskDoneNow(t));
     const isPerfect = allDailyDone && state.dailyRewardDate !== todayStr;
     if (isPerfect) {

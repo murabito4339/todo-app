@@ -172,7 +172,7 @@ function renderHomeView(tasks) {
   // ピックアップ描画（隔週・中長期の未着手/ご無沙汰上位4件）
   const pickupEl = document.getElementById('home-pickup-list');
   const candidates = tasks
-    .filter(t => (t.priority === 2 || t.priority === 3) && !isTaskDoneNow(t))
+    .filter(t => (t.priority === 2 || t.priority === 3) && !t.isGroup && !isTaskDoneNow(t))
     .map(t => {
       const rec = state.tasks[t.id] || {};
       const days = rec.lastDoneDate ? diffDays(rec.lastDoneDate, todayStr) : 999;
