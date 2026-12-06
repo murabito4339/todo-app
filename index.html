@@ -10,7 +10,16 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/buttons.css">
+  <link rel="stylesheet" href="css/header.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/tasks.css">
+  <link rel="stylesheet" href="css/modals.css">
+  <link rel="stylesheet" href="css/reward.css">
+  <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/log-modal.css">
+  <link rel="stylesheet" href="css/celebration.css">
 </head>
 <body>
 
@@ -96,6 +105,14 @@
         <span id="reward-gems">0</span>
       </div>
       <button class="duo-btn large-btn green" id="reward-claim-btn" onclick="claimReward()">うけとる！</button>
+    </div>
+  </div>
+
+  <!-- 全画面セレブレーション（ストリーク / 節目 / Streak Freeze） -->
+  <div id="celebrate-modal" class="celebrate-screen hidden" role="dialog" aria-live="polite">
+    <div class="celebrate-body" id="celebrate-body"></div>
+    <div class="celebrate-footer">
+      <button class="duo-btn large-btn orange" id="celebrate-btn" onclick="advanceCelebration()">つづける</button>
     </div>
   </div>
 
@@ -246,7 +263,22 @@
     </div>
   </div>
 
-  <script src="icons.js"></script>
-  <script src="app.js"></script>
+  <!-- 読み込み順に意味あり：config → utils → … → main（main.js が最後にアプリを起動する） -->
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/markdown.js"></script>
+  <script src="js/tasks.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/home.js"></script>
+  <script src="js/log-modal.js"></script>
+  <script src="js/reward.js"></script>
+  <script src="js/celebration.js"></script>
+  <script src="js/header.js"></script>
+  <script src="js/modals.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>

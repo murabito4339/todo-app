@@ -1,0 +1,224 @@
+/* tasks.css : 3階層のタスク一覧（優先度セクション / 教科グループ / タスクカード） */
+
+/* 第1階層：優先度セクション（枠線を廃した軽量ヘッダー） */
+.priority-section { margin-bottom: 22px; }
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 2px 8px;
+  border-bottom: 2px solid #EEEEEE;
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 12px;
+}
+.priority-section.single-view .section-header { cursor: default; }
+.priority-section.single-view .arrow-icon { display: none; }
+
+.section-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.arrow-icon {
+  font-size: 0.68rem;
+  color: var(--text-sub);
+  transition: transform 0.2s;
+  display: inline-block;
+}
+.priority-section.collapsed .arrow-icon { transform: rotate(-90deg); }
+.priority-section.collapsed .section-body { display: none; }
+
+.section-count { font-size: 0.8rem; font-weight: 800; color: var(--text-sub); }
+.section-badge {
+  font-size: 0.68rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: white;
+  font-weight: 800;
+}
+.p-event .section-badge { background: var(--duo-red); }
+.p-0 .section-badge { background: var(--duo-green); }
+.p-1 .section-badge { background: var(--duo-blue); }
+.p-2 .section-badge { background: var(--duo-purple); }
+.p-3 .section-badge { background: var(--duo-orange); }
+.p-4 .section-badge { background: #777; }
+
+/* 第2階層：教科グループ（囲みボックスを廃してスッキリ表示） */
+.category-group {
+  margin-bottom: 18px;
+}
+.category-group.collapsed .category-tasks { display: none; }
+
+.category-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 8px;
+  cursor: pointer;
+  user-select: none;
+}
+.category-name {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #4B5563;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.category-group.all-done .category-name { color: var(--duo-green-dark); }
+
+.category-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cat-arrow {
+  font-size: 0.62rem;
+  color: var(--duo-gray-dark);
+  transition: transform 0.2s;
+  display: inline-block;
+}
+.category-group.collapsed .cat-arrow { transform: rotate(-90deg); }
+
+.cat-progress {
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #F0F2F4;
+  color: #555;
+}
+.category-group.all-done .cat-progress { background: var(--duo-green); color: white; }
+
+/* 第3階層：タスクカード */
+.task-card {
+  display: flex;
+  align-items: center;
+  background: #FFFFFF;
+  border: 2px solid var(--duo-gray);
+  border-bottom: 4px solid var(--duo-gray);
+  border-radius: 14px;
+  margin-bottom: 8px;
+  user-select: none;
+  transition: transform 0.08s, background-color 0.15s, border-color 0.15s;
+}
+.task-card.subtask {
+  margin-left: 14px;
+  border-left: 4px solid var(--duo-blue);
+}
+.task-card.event-active {
+  border-color: var(--duo-red);
+  border-bottom-color: #D33131;
+  background: #FFF6F6;
+}
+.task-card.done {
+  background: #FAFAFA;
+  border-color: #EEEEEE;
+  border-bottom: 2px solid #E5E5E5;
+}
+.task-card.done .task-title {
+  text-decoration: line-through;
+  color: #9A9A9A;
+}
+
+/* カード内メイン領域（タップ領域を最大化） */
+.task-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.task-main:active {
+  opacity: 0.75;
+}
+
+.check-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 2px solid var(--duo-gray-dark);
+  background: white;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: white;
+  margin-top: 1px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.task-card.done .check-btn {
+  background: var(--duo-green);
+  border-color: var(--duo-green-dark);
+}
+
+.task-body {
+  flex: 1;
+  min-width: 0;
+  padding-top: 2px;
+}
+.task-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: break-word;
+  color: var(--text-main);
+}
+.task-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+.status-tag {
+  font-size: 0.73rem;
+  font-weight: 800;
+  color: var(--duo-blue-dark);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.event-tag {
+  font-size: 0.73rem;
+  font-weight: 800;
+  color: var(--duo-red);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.progress-step-btn {
+  margin-right: 12px;
+  background: var(--duo-orange);
+  border: none;
+  border-bottom: 3px solid var(--duo-orange-dark);
+  color: white;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 7px 11px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.08s;
+}
+.progress-step-btn:active { transform: translateY(2px); }
+
+.empty-msg {
+  text-align: center;
+  padding: 40px 16px;
+  color: var(--text-sub);
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}

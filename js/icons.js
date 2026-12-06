@@ -158,6 +158,114 @@ function getIcon(name, extraClass = '') {
   return `<span class="svg-icon ${extraClass}">${svg}</span>`;
 }
 
+/* ==============================
+   オリジナルマスコット「ホムラ」（炎の精）
+   差し替えたい場合はこの関数の戻り値（SVG文字列）だけ変えればOK。
+   mood: 'happy' | 'cheer' | 'relieved' | 'wow'
+   ============================== */
+function getMascotSvg(mood = 'happy') {
+  const body = '#FF9600', bodyDark = '#CC7800', belly = '#FFC800', tip = '#FF4B4B';
+  const armsDown = `
+    <ellipse cx="22" cy="86" rx="9" ry="13" transform="rotate(25 22 86)" fill="${body}" stroke="${bodyDark}" stroke-width="3"/>
+    <ellipse cx="98" cy="86" rx="9" ry="13" transform="rotate(-25 98 86)" fill="${body}" stroke="${bodyDark}" stroke-width="3"/>`;
+  const armsUp = `
+    <g class="mascot-arm-l"><ellipse cx="18" cy="56" rx="9" ry="14" transform="rotate(-30 18 56)" fill="${body}" stroke="${bodyDark}" stroke-width="3"/></g>
+    <g class="mascot-arm-r"><ellipse cx="102" cy="56" rx="9" ry="14" transform="rotate(30 102 56)" fill="${body}" stroke="${bodyDark}" stroke-width="3"/></g>`;
+  const eyesOpen = `
+    <ellipse cx="46" cy="70" rx="9" ry="11" fill="#FFFFFF"/>
+    <ellipse cx="74" cy="70" rx="9" ry="11" fill="#FFFFFF"/>
+    <circle cx="48" cy="72" r="5.5" fill="#3C3C3C"/>
+    <circle cx="76" cy="72" r="5.5" fill="#3C3C3C"/>
+    <circle cx="50" cy="69" r="2" fill="#FFFFFF"/>
+    <circle cx="78" cy="69" r="2" fill="#FFFFFF"/>`;
+  const eyesHappy = `
+    <path d="M38 72C41 64 51 64 54 72" stroke="#3C3C3C" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    <path d="M66 72C69 64 79 64 82 72" stroke="#3C3C3C" stroke-width="4.5" stroke-linecap="round" fill="none"/>`;
+  const eyesRelieved = `
+    <path d="M38 70C41 75 51 75 54 70" stroke="#3C3C3C" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    <path d="M66 70C69 75 79 75 82 70" stroke="#3C3C3C" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    <path d="M88 52C92 56 92 60 88 62C84 60 84 56 88 52Z" fill="#7CE0FF"/>`;
+  const mouthSmile = `<path d="M52 84C56 92 64 92 68 84Z" fill="#B91C1C" stroke="#3C3C3C" stroke-width="3" stroke-linejoin="round"/>`;
+  const mouthBig = `<path d="M50 82C52 96 68 96 70 82Z" fill="#B91C1C" stroke="#3C3C3C" stroke-width="3" stroke-linejoin="round"/><path d="M54 89C58 86 62 86 66 89C64 93 56 93 54 89Z" fill="#FF8A8A"/>`;
+  const mouthWow = `<ellipse cx="60" cy="88" rx="6" ry="7" fill="#B91C1C" stroke="#3C3C3C" stroke-width="3"/>`;
+  const mouthSoft = `<path d="M53 86C57 90 63 90 67 86" stroke="#3C3C3C" stroke-width="3.5" stroke-linecap="round" fill="none"/>`;
+
+  const parts = {
+    happy:    { arms: armsDown, eyes: eyesHappy,    mouth: mouthSmile },
+    cheer:    { arms: armsUp,   eyes: eyesHappy,    mouth: mouthBig },
+    relieved: { arms: armsDown, eyes: eyesRelieved, mouth: mouthSoft },
+    wow:      { arms: armsUp,   eyes: eyesOpen,     mouth: mouthWow }
+  }[mood] || {};
+
+  return `
+  <svg class="mascot-svg mood-${mood}" viewBox="0 0 120 130" fill="none">
+    <ellipse cx="60" cy="124" rx="30" ry="5" fill="rgba(0,0,0,0.12)"/>
+    ${parts.arms}
+    <g class="mascot-body">
+      <!-- 足 -->
+      <ellipse cx="46" cy="116" rx="10" ry="6" fill="${bodyDark}"/>
+      <ellipse cx="74" cy="116" rx="10" ry="6" fill="${bodyDark}"/>
+      <!-- 炎の頭頂（3つの火の先） -->
+      <path class="mascot-tip" d="M60 4C66 16 76 20 74 34L46 34C44 22 54 16 60 4Z" fill="${tip}"/>
+      <path class="mascot-tip" d="M34 18C40 26 46 28 46 38L30 42C27 32 30 26 34 18Z" fill="${tip}"/>
+      <path class="mascot-tip" d="M86 18C90 26 93 32 90 42L74 38C74 28 80 26 86 18Z" fill="${tip}"/>
+      <!-- 胴体 -->
+      <path d="M60 22C88 22 104 46 104 76C104 102 86 118 60 118C34 118 16 102 16 76C16 46 32 22 60 22Z" fill="${body}" stroke="${bodyDark}" stroke-width="4"/>
+      <!-- おなか -->
+      <path d="M60 80C78 80 88 92 86 104C80 112 70 115 60 115C50 115 40 112 34 104C32 92 42 80 60 80Z" fill="${belly}"/>
+      <!-- ほっぺ -->
+      <ellipse cx="34" cy="84" rx="7" ry="4.5" fill="#FF7A7A" opacity="0.75"/>
+      <ellipse cx="86" cy="84" rx="7" ry="4.5" fill="#FF7A7A" opacity="0.75"/>
+      ${parts.eyes}
+      ${parts.mouth}
+    </g>
+  </svg>`;
+}
+
+// ストリーク画面用の大きな炎（3層を別々に揺らす）
+function getBigFlameSvg(lit = true) {
+  const c = lit
+    ? { outer: '#FF9600', outerDark: '#E07B00', mid: '#FFC800', core: '#FFF4B8' }
+    : { outer: '#D4D4D4', outerDark: '#BDBDBD', mid: '#E5E5E5', core: '#F2F2F2' };
+  return `
+  <svg class="big-flame-svg ${lit ? 'lit' : 'unlit'}" viewBox="0 0 120 140" fill="none">
+    <g class="fl-outer">
+      <path d="M62 4C62 4 104 32 104 82C104 114 84 134 60 134C36 134 16 114 16 84C16 62 28 46 38 36C38 50 46 58 46 58C46 58 46 28 62 4Z" fill="${c.outer}"/>
+      <path d="M60 134C84 134 104 114 104 82C104 70 100 60 95 51C98 80 84 116 60 120Z" fill="${c.outerDark}"/>
+    </g>
+    <g class="fl-mid">
+      <path d="M60 50C60 50 84 70 84 96C84 114 74 126 60 126C46 126 36 114 36 96C36 78 48 64 60 50Z" fill="${c.mid}"/>
+    </g>
+    <g class="fl-core">
+      <path d="M60 82C60 82 72 92 72 106C72 116 66 121 60 121C54 121 48 116 48 106C48 96 60 82 60 82Z" fill="${c.core}"/>
+    </g>
+  </svg>`;
+}
+
+// Streak Freeze用の大きな氷の盾（左右に割れる2ピース構成）
+function getBigShieldSvg() {
+  const half = (side) => {
+    const clip = side === 'l'
+      ? 'M60 6L60 30L52 46L64 62L54 80L62 98L60 128L8 128L8 6Z'
+      : 'M60 6L60 30L52 46L64 62L54 80L62 98L60 128L112 128L112 6Z';
+    return `
+    <g class="shield-half shield-half-${side}">
+      <clipPath id="sq-shield-clip-${side}"><path d="${clip}"/></clipPath>
+      <g clip-path="url(#sq-shield-clip-${side})">
+        <path d="M60 8L104 22V60C104 92 84 114 60 124C36 114 16 92 16 60V22L60 8Z" fill="#1CB0F6" stroke="#1899D6" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M60 20L92 30V60C92 84 78 101 60 110C42 101 28 84 28 60V30L60 20Z" fill="#7CE0FF"/>
+        <path d="M60 32V96M36 52L84 78M84 52L36 78" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+        <path d="M34 30L46 26L36 60Z" fill="#E6FAFF" opacity="0.8"/>
+      </g>
+    </g>`;
+  };
+  return `
+  <svg class="big-shield-svg" viewBox="0 0 120 132" fill="none">
+    ${half('l')}${half('r')}
+    <path class="shield-crack" d="M60 30L52 46L64 62L54 80L62 98" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </svg>`;
+}
+
 // 宝箱SVG（蓋と本体が別グループでアニメーションする）
 function getChestSvg(variant = 'gold') {
   const palettes = {

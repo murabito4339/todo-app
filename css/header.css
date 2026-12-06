@@ -1,0 +1,84 @@
+/* header.css : 上部ステータスバー（ストリーク・Gem・フリーズ）とDaily進捗バー */
+
+/* ヘッダー */
+.top-bar {
+  position: sticky;
+  top: 0;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 2px solid var(--duo-gray);
+  padding: 10px 16px;
+  z-index: 20;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.stats-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.stat-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 800;
+  font-size: 1.05rem;
+  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.stat-pill.streak { color: var(--duo-orange); }
+.stat-pill.gems { color: var(--duo-blue); }
+.stat-pill.freeze {
+  color: var(--duo-blue-dark);
+  background: #E8F8FE;
+  border: 1.5px solid #B6E8FC;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.stat-pill.freeze.hidden { display: none; }
+.stat-pill.bump { transform: scale(1.26); }
+
+.action-buttons { display: flex; gap: 6px; }
+
+/* 進捗バー */
+.progress-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.progress-track {
+  flex: 1;
+  height: 14px;
+  background: #EFEFEF;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--duo-green);
+  border-radius: 999px;
+  transition: width 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  position: relative;
+}
+.progress-shine {
+  position: absolute;
+  top: 3px; left: 8px; right: 8px; height: 3px;
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+}
+.progress-label {
+  font-weight: 800;
+  font-size: 0.8rem;
+  color: var(--duo-green-dark);
+  white-space: nowrap;
+  text-align: right;
+}
