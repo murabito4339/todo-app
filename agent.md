@@ -22,7 +22,7 @@
 | `js/` | 機能ごとのスクリプト（下表）。ビルドなしの通常の `<script>` で、関数・変数はグローバルに共有される。 |
 | `goals.md` | ユーザーの目標・タスクリスト本体（`fetch('./goals.md')` で読み込む）。 |
 | `manifest.json` | PWAマニフェスト（`display: "standalone"`, `theme_color: "#58CC02"`）。 |
-| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v9`。 |
+| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v10`。 |
 | `icon-192.png` / `icon-512.png` | PWAインストール要件用のアプリアイコン画像。 |
 
 ### `js/`（`index.html` での読み込み順）
@@ -70,6 +70,7 @@
 1. **標準絵文字（Emoji）の使用禁止**:
    - UI・アイコン・ご褒美演出にはOS標準の絵文字を使わず、すべて `js/icons.js` 内の自作フラットポリゴンSVG（またはCanvas描画）を使用すること。
    - 新しいアイコンを追加する場合は `js/icons.js` の `SVG_PATHS` に追加する。
+   - アイコンの描き方: 線画ではなく塗りで描き、下側・右側に同系の濃い色（影）を重ねて立体感を出す。教科アイコンは「色付きの立体タイル＋白い記号」で統一する（詳細は `js/icons.js` 冒頭のコメント）。`✓` `▼` などの文字記号も使わず、`check` / `chevronDown` アイコンを使う。
    - SVG内に `<linearGradient id="...">` を使うと、画面上に複数箇所配置・非表示切替した際にID衝突で透明になるバグが起きるため、**単色ポリゴンの塗り分け（フラット＆クリスプ表現）** を維持すること。
 2. **Duolingo風UIテイストの維持**:
    - カラーパレット: Green `#58CC02`, Blue `#1CB0F6`, Gold `#FFC800`, Orange `#FF9600`, Red `#FF4B4B`, Purple `#CE82FF`, Border `#E5E5E5`。
