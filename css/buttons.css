@@ -23,7 +23,7 @@
 }
 .icon-btn {
   padding: 6px 9px;
-  background: #F7F7F7;
+  background: var(--surface-2);
   color: var(--text-main);
   border: 2px solid var(--duo-gray);
   border-bottom: 3px solid var(--duo-gray-dark);
@@ -52,7 +52,7 @@
 .duo-btn.blue { background: var(--duo-blue); border-bottom-color: var(--duo-blue-dark); color: var(--on-bright); }
 .duo-btn.orange { background: var(--duo-orange); border-bottom-color: var(--duo-orange-dark); color: var(--on-bright); }
 .duo-btn.gray {
-  background: #F7F7F7;
+  background: var(--surface-2);
   color: var(--text-sub);
   border: 2px solid var(--duo-gray);
   border-bottom: 3px solid var(--duo-gray-dark);

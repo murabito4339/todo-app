@@ -1,0 +1,48 @@
+/* theme-dark.css : ダークモード（<html data-theme="dark">）の色。
+   色は css/base.css の変数で決まるので、ここでは変数の値だけを差し替える。
+   明るいブランド色（緑・青・金・橙）の面はそのまま使い、文字用の色（*-ink）は暗い背景で読める明るさにする。 */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #131F24;
+  --surface: #1B2B33;
+  --surface-2: #22343D;
+  --surface-3: #2C3F48;
+  --border-soft: #2A3A42;
+  --header-bg: rgba(19, 31, 36, 0.96);
+
+  --duo-gray: #37464F;        /* 枠線 */
+  --duo-gray-dark: #4F616A;   /* 立体の下ボーダー */
+  --text-main: #E9EFF2;
+  --text-sub: #A6B6BE;
+  --text-muted: #8B9DA6;
+
+  --tint-green: #1D3322;  --tint-green-border: #2F5B2A;
+  --tint-blue: #14313F;   --tint-blue-border: #1F5571;
+  --tint-orange: #3A2A16; --tint-orange-border: #6B4A1F;
+  --tint-gold: #33300F;
+  --tint-red: #3A1E22;    --tint-red-border: #6F3238;
+  --tint-purple: #2E2340;
+
+  /* 暗い面の上の文字色（いずれも #1B2B33 に対して 4.5:1 以上） */
+  --duo-green-ink: #7BDB3D;
+  --duo-blue-ink: #5CC8FA;
+  --duo-orange-ink: #FFB547;
+  --duo-orange-large: #FFA226;
+  --duo-red-ink: #FF8C8C;
+  --purple-ink: #D7A8FF;
+}
+
+/* 明るすぎる立体ボタンの下ボーダーを少し落ち着かせる */
+:root[data-theme="dark"] .duo-btn.gray {
+  background: var(--surface-2);
+  color: var(--text-main);
+}
+:root[data-theme="dark"] .modal-overlay { background: rgba(0, 0, 0, 0.72); }
+:root[data-theme="dark"] .undo-snackbar { background: #E9EFF2; color: #1B2B33; }
+:root[data-theme="dark"] .snackbar-action { color: var(--duo-blue-dark); }
+:root[data-theme="dark"] .snackbar-text .svg-icon { color: var(--duo-green-dark); }
+:root[data-theme="dark"] .contrib-cell.lvl-1 { background: #2F5B2A; }
+:root[data-theme="dark"] .contrib-cell.lvl-2 { background: #46A302; }
+:root[data-theme="dark"] .contrib-cell.lvl-4 { background: #8EE04A; }
