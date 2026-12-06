@@ -29,6 +29,17 @@
   border-bottom: 3px solid var(--duo-gray-dark);
   display: inline-flex;
   align-items: center;
+  position: relative;
+}
+/* 見た目はそのまま、タップ領域を 48px 四方まで広げる */
+.icon-btn::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 48px);
+  height: max(100%, 48px);
+  transform: translate(-50%, -50%);
 }
 .large-btn {
   width: 100%;
@@ -37,9 +48,9 @@
   border-bottom: 4px solid rgba(0,0,0,0.2);
 }
 
-.duo-btn.green { background: var(--duo-green); border-bottom-color: var(--duo-green-dark); }
-.duo-btn.blue { background: var(--duo-blue); border-bottom-color: var(--duo-blue-dark); }
-.duo-btn.orange { background: var(--duo-orange); border-bottom-color: var(--duo-orange-dark); }
+.duo-btn.green { background: var(--duo-green); border-bottom-color: var(--duo-green-dark); color: var(--on-bright); }
+.duo-btn.blue { background: var(--duo-blue); border-bottom-color: var(--duo-blue-dark); color: var(--on-bright); }
+.duo-btn.orange { background: var(--duo-orange); border-bottom-color: var(--duo-orange-dark); color: var(--on-bright); }
 .duo-btn.gray {
   background: #F7F7F7;
   color: var(--text-sub);

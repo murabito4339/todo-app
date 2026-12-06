@@ -7,6 +7,7 @@ function getContribLevel(entry) {
   if (!entry) return 0;
   const c = entry.count || 0;
   if (c === 0 && !entry.dailyDone) return 0;
+  if (entry.perfect) return c >= 7 ? 4 : 3;
   if (entry.dailyDone) {
     if (c >= 7) return 4;
     if (c >= 4) return 3;
@@ -69,14 +70,14 @@ function renderHomeView(tasks) {
 
   const selEntry = logMap[selectedContribDate] || { count: 0, dailyDone: false, notes: 0 };
   const selDetailText = `${selectedContribDate} : ${selEntry.count || 0} アクション`
-    + (selEntry.dailyDone ? '・Daily達成' : '')
+    + (selEntry.perfect ? '・Dailyパーフェクト' : (selEntry.dailyDone ? '・ストリーク達成' : ''))
     + (selEntry.notes ? `・メモ ${selEntry.notes}件` : '');
 
   homeEl.innerHTML = `
     <section class="home-card">
       <div class="home-card-header">
         <div class="home-card-title">${getIcon('flame', 'md')}<span>学習ストリーク</span></div>
-        <span class="home-card-sub">Daily完了で連続記録+1</span>
+        <span class="home-card-sub">Dailyを1つ以上で連続記録+1</span>
       </div>
       <div class="home-stats-grid">
         <div class="home-stat-box accent-orange">
@@ -249,7 +250,7 @@ function selectContribDate(dateStr) {
   const detailEl = document.getElementById('contrib-detail');
   if (detailEl) {
     detailEl.textContent = `${dateStr} : ${entry.count || 0} アクション`
-      + (entry.dailyDone ? '・Daily達成' : '')
+      + (entry.perfect ? '・Dailyパーフェクト' : (entry.dailyDone ? '・ストリーク達成' : ''))
       + (entry.notes ? `・メモ ${entry.notes}件` : '');
   }
 }
