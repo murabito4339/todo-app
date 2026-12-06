@@ -4,7 +4,7 @@
 .top-bar {
   position: sticky;
   top: 0;
-  background: var(--header-bg);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(8px);
   border-bottom: 2px solid var(--duo-gray);
   padding: 10px 16px;
@@ -36,8 +36,8 @@
 .stat-pill.gems { color: var(--duo-blue-ink); }
 .stat-pill.freeze {
   color: var(--duo-blue-ink);
-  background: var(--tint-blue);
-  border: 1.5px solid var(--tint-blue-border);
+  background: #E8F8FE;
+  border: 1.5px solid #B6E8FC;
   border-radius: 999px;
   padding: 2px 8px;
   font-size: 0.9rem;
@@ -57,7 +57,7 @@
 .progress-track {
   flex: 1;
   height: 14px;
-  background: var(--surface-3);
+  background: #EFEFEF;
   border-radius: 999px;
   overflow: hidden;
 }

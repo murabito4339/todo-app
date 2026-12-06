@@ -63,18 +63,22 @@ function loadState() {
       const parsed = JSON.parse(saved);
       if (parsed && typeof parsed === 'object') {
         state = { ...state, ...parsed };
-        if (!('uiVersion' in parsed)) state.uiVersion = 0; // 旧バージョンの保存データ
       }
     } catch (e) {
       console.warn('Failed to parse saved state:', e);
     }
   }
-  let dirty = migrateUiState();
+  if (state.activeFilter === 'event') state.activeFilter = '4';
   if (!Number.isFinite(Number(state.dayResetHour))) state.dayResetHour = 4;
   if (!Number.isFinite(Number(state.streakFreezes))) state.streakFreezes = 0;
   if (!Number.isFinite(Number(state.bestStreak))) state.bestStreak = 0;
   state.bestStreak = Math.max(state.bestStreak, state.streak || 0);
-  if (backfillActivityLog()) dirty = true;
+  let dirty = backfillActivityLog();
+  if (!state.homeTabSeen) {
+    state.activeFilter = 'home';
+    state.homeTabSeen = true;
+    dirty = true;
+  }
   const today = getTodayStr();
   const yesterday = getTodayStr(-1);
   const missedGap = diffDays(state.lastStreakDate, today);
@@ -98,61 +102,6 @@ function loadState() {
     dirty = true;
   }
   if (dirty) saveState();
-}
-
-// 画面構成の変更（v2: 今日 / タスク / 記録 の3タブ、既定で閉じる・完了済みを隠す）に合わせて古い保存データを移行する
-function migrateUiState() {
-  let changed = false;
-  if ((Number(state.uiVersion) || 0) < 2) {
-    const old = String(state.activeFilter || '');
-    state.view = 'today';
-    state.taskFilter = TASK_FILTER_KEYS.includes(old) ? old : (old === 'event' ? '4' : 'all');
-    state.hideCompleted = true;
-    state.expanded = {};
-    delete state.collapsed;
-    delete state.activeFilter;
-    delete state.homeTabSeen;
-    state.uiVersion = 2;
-    changed = true;
-  }
-  if (!VIEW_KEYS.includes(state.view)) { state.view = 'today'; changed = true; }
-  if (!TASK_FILTER_KEYS.includes(state.taskFilter)) { state.taskFilter = 'all'; changed = true; }
-  if (!state.expanded || typeof state.expanded !== 'object') { state.expanded = {}; changed = true; }
-  if (!state.todayPlan || !Array.isArray(state.todayPlan.ids)) { state.todayPlan = { date: '', ids: [] }; changed = true; }
-  if (!['auto', 'light', 'dark'].includes(state.theme)) { state.theme = 'auto'; changed = true; }
-  return changed;
-}
-
-// 設定画面の「すべての記録をリセット」：ストリーク・Gem・各タスクの進捗を消す（表示や予定などの設定は残す）
-function resetAllProgress() {
-  const ok = confirm(
-    'ストリーク・自己ベスト・Streak Freeze・Gem・活動ログ・各タスクの進捗とメモをすべて削除します。\n'
-    + 'この操作は元に戻せません。必要なら先に「JSONエクスポート」でバックアップしてください。\n\n'
-    + '本当にリセットしますか？'
-  );
-  if (!ok) return;
-  Object.assign(state, {
-    gems: 0,
-    streak: 0,
-    bestStreak: 0,
-    streakFreezes: 0,
-    lastStreakDate: '',
-    dailyRewardDate: '',
-    activityLog: {},
-    activityBackfilled: true,
-    todayPlan: { date: '', ids: [] },
-    tasks: {}
-  });
-  delete state.pendingFreezeNotice;
-  celebrationQueue = [];
-  displayStreakOverride = null;
-  displayFreezeOverride = null;
-  if (typeof hideUndoSnackbar === 'function') hideUndoSnackbar();
-  saveState();
-  updateHeaderStats();
-  renderSettingsModal();
-  render();
-  alert('すべての記録をリセットしました。');
 }
 
 function saveState() {
@@ -189,7 +138,6 @@ function importBackupData(event) {
       }
       if (!confirm('現在の進捗と目標データをバックアップの内容で上書き復元しますか？')) return;
       state = { ...state, ...parsed.state };
-      if (!('uiVersion' in parsed.state)) state.uiVersion = 0;
       saveState();
       if (typeof parsed.mdText === 'string' && parsed.mdText.trim()) {
         currentMdText = parsed.mdText;

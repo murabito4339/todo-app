@@ -14,28 +14,20 @@ let state = {
   dailyRewardDate: '',
   activityLog: {},
   activityBackfilled: false,
+  homeTabSeen: false,
   dayResetHour: 4,
   soundEnabled: true,
-  theme: 'auto',              // 'auto' | 'light' | 'dark'
   isCustomMd: false,
   omcDate: '',
   abcDate: '',
-  view: 'today',              // 下のナビ: 'today' | 'tasks' | 'record'
-  taskFilter: 'all',          // タスク画面の絞り込み: 'all' | '0'〜'4'
-  hideCompleted: true,        // 完了済みは既定で隠す
-  expanded: {},               // 開いているセクション・教科（既定はすべて閉じる）
-  todayPlan: { date: '', ids: [] }, // 「今日」タブで選んだタスク
-  uiVersion: 2,
+  activeFilter: '0',
+  hideCompleted: false,
+  collapsed: {},
   tasks: {}
 };
 
-const TODAY_PLAN_MAX = 5;
-const VIEW_KEYS = ['today', 'tasks', 'record'];
-const TASK_FILTER_KEYS = ['all', '0', '1', '2', '3', '4'];
-
 let currentMdText = '';
 let currentVisibleCatKeys = [];
-let currentVisibleSecKeys = [];
 let pendingRewardGems = 0;
 let pendingRewardBaseGems = 0;
 let countInterval = null;

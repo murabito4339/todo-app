@@ -4,13 +4,13 @@
    隔週・中長期 非二値カード & ログモーダル
    ============================== */
 .task-card.cycle-card.cycle-ok {
-  background: var(--tint-blue);
-  border-color: var(--tint-blue-border);
-  border-bottom-color: var(--tint-blue-border);
+  background: #F8FCFF;
+  border-color: #BBE6FA;
+  border-bottom-color: #8FD4F4;
 }
 .task-card.cycle-card.cycle-due {
-  border-color: var(--tint-orange-border);
-  border-bottom-color: var(--tint-orange-border);
+  border-color: #FFD8A8;
+  border-bottom-color: #FFB366;
 }
 
 .cycle-badge, .lt-badge {
@@ -23,8 +23,8 @@
   flex-shrink: 0;
   margin-top: 1px;
 }
-.cycle-badge { background: var(--tint-blue); }
-.lt-badge { background: var(--tint-orange); font-weight: 800; color: white; }
+.cycle-badge { background: #E8F8FE; }
+.lt-badge { background: #FFF4E5; font-weight: 800; color: white; }
 .task-card.longterm-card.done .lt-badge { background: var(--duo-green); }
 
 .lt-progress-wrap {
@@ -36,7 +36,7 @@
 .lt-progress-track {
   flex: 1;
   height: 8px;
-  background: var(--surface-3);
+  background: #EFEFEF;
   border-radius: 999px;
   overflow: hidden;
 }
@@ -59,7 +59,7 @@
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--text-sub);
-  background: var(--surface-2);
+  background: #F5F6F8;
   border-left: 3px solid var(--duo-orange);
   padding: 4px 8px;
   border-radius: 6px;
@@ -107,8 +107,8 @@
   color: var(--text-sub);
 }
 .log-summary-box {
-  background: var(--surface-2);
-  border: 1.5px solid var(--border-soft);
+  background: #F8FAFC;
+  border: 1.5px solid #E5E7EB;
   border-radius: 12px;
   padding: 8px 12px;
   font-size: 0.8rem;
@@ -147,8 +147,8 @@
 
 .log-target-details {
   margin-bottom: 12px;
-  background: var(--surface-2);
-  border: 1.5px solid var(--border-soft);
+  background: #FAFAFA;
+  border: 1.5px solid #EAEAEA;
   border-radius: 12px;
   padding: 8px 10px;
 }
@@ -190,8 +190,8 @@
   overflow-y: auto;
 }
 .log-history-item {
-  background: var(--surface-2);
-  border: 1.5px solid var(--border-soft);
+  background: #F9FAFB;
+  border: 1.5px solid #ECEEEF;
   border-radius: 10px;
   padding: 7px 10px;
   font-size: 0.78rem;
