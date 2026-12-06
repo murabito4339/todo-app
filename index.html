@@ -99,6 +99,14 @@
     </div>
   </div>
 
+  <!-- 全画面セレブレーション（ストリーク / 節目 / Streak Freeze） -->
+  <div id="celebrate-modal" class="celebrate-screen hidden" role="dialog" aria-live="polite">
+    <div class="celebrate-body" id="celebrate-body"></div>
+    <div class="celebrate-footer">
+      <button class="duo-btn large-btn orange" id="celebrate-btn" onclick="advanceCelebration()">つづける</button>
+    </div>
+  </div>
+
   <!-- コンテスト予定日設定モーダル -->
   <div id="schedule-modal" class="modal-overlay hidden" onclick="if (event.target === this) closeScheduleModal()">
     <div class="modal-card">

@@ -25,7 +25,7 @@
 | `app.js` | Markdownパーサー、重要度(0〜4)の完了/自動リセット判定、OMC/ABC日時判定、Canvasパーティクル＆Flying Gems演出、Web Audio API効果音、状態管理。 |
 | `goals.md` | ユーザーの目標・タスクリスト本体（外部から `fetch('./goals.md')` で読み込む）。 |
 | `manifest.json` | PWAマニフェスト（`display: "standalone"`, `theme_color: "#58CC02"`）。 |
-| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v6`。 |
+| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v8`。 |
 | `icon-192.png` / `icon-512.png` | PWAインストール要件用のアプリアイコン画像。 |
 
 ---

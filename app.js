@@ -1,7 +1,7 @@
 const STATE_KEY = 'study_quest_state_v1';
 const MD_CACHE_KEY = 'study_quest_md_v1';
 const FREEZE_COST = 50;
-const MODAL_IDS = ['reward-modal', 'schedule-modal', 'editor-modal', 'settings-modal', 'log-modal'];
+const MODAL_IDS = ['reward-modal', 'celebrate-modal', 'schedule-modal', 'editor-modal', 'settings-modal', 'log-modal'];
 
 let state = {
   gems: 0,
@@ -33,6 +33,21 @@ let lastRenderedDate = '';
 let pendingRemoteMdText = '';
 let selectedContribDate = '';
 let activeLogTaskId = '';
+
+// セレブレーション（演出）キュー
+let celebrationQueue = [];
+let currentCelebration = null;
+let celebrationTimers = [];
+let displayStreakOverride = null;   // ストリーク画面を見せるまでヘッダーの数字を据え置く
+let displayFreezeOverride = null;
+
+// ストリークの節目とボーナスGem
+const STREAK_MILESTONES = { 3: 10, 7: 30, 14: 40, 30: 100, 50: 120, 100: 300, 150: 300, 200: 400, 365: 1000 };
+function getMilestoneBonus(days) {
+  if (STREAK_MILESTONES[days]) return STREAK_MILESTONES[days];
+  if (days > 365 && days % 100 === 0) return 500;
+  return 0;
+}
 
 // 教科アイコン名マッピング（自作SVG）
 const CATEGORY_ICON_MAP = {
@@ -91,7 +106,8 @@ function recordActivity(dateStr, countDelta = 1, notesDelta = 0, markDaily = fal
   state.activityLog[dateStr] = {
     count: Math.max(0, (prev.count || 0) + countDelta),
     dailyDone: !!(prev.dailyDone || markDaily),
-    notes: Math.max(0, (prev.notes || 0) + notesDelta)
+    notes: Math.max(0, (prev.notes || 0) + notesDelta),
+    ...(prev.frozen ? { frozen: true } : {})
   };
 }
 
@@ -200,7 +216,68 @@ function playSound(type, pitchShift = 0) {
       osc.connect(gain); gain.connect(audioCtx.destination);
       osc.start(now); osc.stop(now + 0.17);
     }
+    else if (type === 'ignite') {
+      // ボッと点火：ノイズの立ち上がり＋上昇音
+      const len = 0.35;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * len), audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(400, now);
+      filt.frequency.exponentialRampToValueAtTime(2400, now + len);
+      const ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(0.25, now);
+      ng.gain.exponentialRampToValueAtTime(0.01, now + len);
+      src.connect(filt); filt.connect(ng); ng.connect(audioCtx.destination);
+      src.start(now);
+      playTones([[587.33, 0.12], [880, 0.19], [1174.66, 0.26]], 'triangle', 0.16, 0.3);
+    }
+    else if (type === 'roll') {
+      playTones([[700, 0], [820, 0.05], [940, 0.1], [1060, 0.15]], 'square', 0.04, 0.04);
+    }
+    else if (type === 'crack') {
+      // パリン：高域ノイズ＋高い倍音
+      const len = 0.25;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * len), audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 3);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = 'highpass';
+      filt.frequency.setValueAtTime(2500, now);
+      const ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(0.35, now);
+      src.connect(filt); filt.connect(ng); ng.connect(audioCtx.destination);
+      src.start(now);
+      playTones([[2093, 0], [2637, 0.03], [3136, 0.06]], 'sine', 0.08, 0.25);
+    }
+    else if (type === 'chime') {
+      playTones([[1046.5, 0], [1318.5, 0.06], [1568, 0.12], [2093, 0.18]], 'sine', 0.1, 0.5);
+    }
+    else if (type === 'fanfare') {
+      playTones([[523.25, 0], [659.25, 0.12], [783.99, 0.24], [1046.5, 0.36], [783.99, 0.52]], 'triangle', 0.18, 0.18);
+      playTones([[1046.5, 0.62]], 'triangle', 0.2, 0.6);
+    }
   } catch (e) {}
+}
+
+// [周波数, 開始オフセット秒] の列を鳴らす小さなヘルパー
+function playTones(seq, wave, vol, dur) {
+  const now = audioCtx.currentTime;
+  seq.forEach(([f, o]) => {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(f, now + o);
+    g.gain.setValueAtTime(vol, now + o);
+    g.gain.exponentialRampToValueAtTime(0.004, now + o + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(now + o); osc.stop(now + o + dur + 0.02);
+  });
 }
 
 /* ==============================
@@ -302,6 +379,39 @@ function spawnBurst(originX, originY, count = 26, includeGems = true) {
   startFxLoop();
 }
 
+// ストリークの火の粉（上向きにふわっと舞う）
+function spawnEmbers(originX, originY, count = 22) {
+  const colors = ['#FF9600', '#FFC800', '#FF4B4B', '#FFF4B8'];
+  for (let i = 0; i < count; i++) {
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.1;
+    const speed = 2.5 + Math.random() * 6;
+    particles.push({
+      kind: 'ember', x: originX + (Math.random() - 0.5) * 30, y: originY,
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      gravity: -0.04, size: 3 + Math.random() * 4, rot: 0, vRot: 0,
+      color: colors[i % colors.length], life: 1.0, decay: 0.018 + Math.random() * 0.015
+    });
+  }
+  startFxLoop();
+}
+
+// 氷の破片（盾が割れるとき）／ sparkleOnly=true でキラキラだけ
+function spawnIceShards(originX, originY, count = 26, sparkleOnly = false) {
+  const colors = ['#FFFFFF', '#B8F0FF', '#7CE0FF', '#1CB0F6'];
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = (sparkleOnly ? 2 : 4) + Math.random() * (sparkleOnly ? 4 : 8);
+    particles.push({
+      kind: sparkleOnly ? 'star' : 'shard', x: originX, y: originY,
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 2,
+      gravity: sparkleOnly ? 0.05 : 0.32, size: 5 + Math.random() * 8,
+      rot: Math.random() * Math.PI * 2, vRot: (Math.random() - 0.5) * 0.4,
+      color: colors[i % colors.length], life: 1.0, decay: 0.014 + Math.random() * 0.01
+    });
+  }
+  startFxLoop();
+}
+
 function spawnFlyingGems(startX, startY, targetX, targetY, count, onEachHit, onAllDone) {
   let completed = 0;
   for (let i = 0; i < count; i++) {
@@ -356,6 +466,30 @@ function fxLoop() {
       drawGemPolygon(fxCtx, p.x, p.y, p.size, p.rot, p.life);
     } else if (p.kind === 'star') {
       drawStar(fxCtx, p.x, p.y, p.size, p.rot, p.color, p.life);
+    } else if (p.kind === 'ember') {
+      fxCtx.save();
+      fxCtx.globalAlpha = Math.max(0, p.life);
+      fxCtx.fillStyle = p.color;
+      fxCtx.beginPath();
+      fxCtx.arc(p.x, p.y, p.size * (0.4 + p.life * 0.6), 0, Math.PI * 2);
+      fxCtx.fill();
+      fxCtx.restore();
+    } else if (p.kind === 'shard') {
+      fxCtx.save();
+      fxCtx.globalAlpha = Math.max(0, p.life);
+      fxCtx.translate(p.x, p.y);
+      fxCtx.rotate(p.rot);
+      fxCtx.fillStyle = p.color;
+      fxCtx.strokeStyle = '#1899D6';
+      fxCtx.lineWidth = 1;
+      fxCtx.beginPath();
+      fxCtx.moveTo(0, -p.size);
+      fxCtx.lineTo(p.size * 0.6, p.size * 0.5);
+      fxCtx.lineTo(-p.size * 0.5, p.size * 0.3);
+      fxCtx.closePath();
+      fxCtx.fill();
+      fxCtx.stroke();
+      fxCtx.restore();
     } else {
       fxCtx.save();
       fxCtx.globalAlpha = p.life;
@@ -426,7 +560,16 @@ function loadState() {
   if (state.lastStreakDate && missedGap > 1) {
     const neededFreezes = missedGap - 1;
     if (state.streak > 0 && state.streakFreezes >= neededFreezes) {
+      const before = state.streakFreezes;
       state.streakFreezes -= neededFreezes;
+      const frozenDates = [];
+      for (let i = 1; i <= neededFreezes; i++) {
+        const d = shiftDateStr(state.lastStreakDate, i);
+        frozenDates.push(d);
+        if (!state.activityLog[d]) state.activityLog[d] = { count: 0, dailyDone: false, notes: 0 };
+        state.activityLog[d].frozen = true;
+      }
+      state.pendingFreezeNotice = { used: neededFreezes, before, after: state.streakFreezes, dates: frozenDates, streak: state.streak };
       state.lastStreakDate = yesterday;
     } else {
       state.streak = 0;
@@ -473,6 +616,7 @@ async function initApp() {
   } else {
     await fetchExternalMd();
   }
+  checkPendingNotices();
 }
 
 async function fetchExternalMd() {
@@ -1120,15 +1264,24 @@ function onToggleTask(task, isTodayEvent, cardEl) {
 
     if (allDailyDone && state.dailyRewardDate !== todayStr) {
       state.dailyRewardDate = todayStr;
+      let streakStep = null;
       if (state.lastStreakDate !== todayStr) {
+        const from = state.streak;
         state.streak += 1;
         state.lastStreakDate = todayStr;
         state.bestStreak = Math.max(state.bestStreak || 0, state.streak);
+        displayStreakOverride = from;
+        streakStep = { type: 'streak', from, to: state.streak };
       }
       recordActivity(todayStr, 0, 0, true);
       saveState();
       updateHeaderStats();
-      giveReward('Daily コンプリート！', '今日のDailyタスクを全部やり切りました！連続記録更新！', 50, 'gold');
+      giveReward('Daily コンプリート！', '今日のDailyタスクを全部やり切りました！', 50, 'gold');
+      if (streakStep) {
+        queueCelebration(streakStep);
+        const bonus = getMilestoneBonus(streakStep.to);
+        if (bonus > 0) queueCelebration({ type: 'milestone', days: streakStep.to, gems: bonus });
+      }
     }
   }
 }
@@ -1193,7 +1346,8 @@ function renderHomeView(tasks) {
         const entry = logMap[dStr];
         const lvl = getContribLevel(entry);
         const sel = selectedContribDate === dStr ? ' selected' : '';
-        cellsHtml += `<button type="button" class="contrib-cell lvl-${lvl}${sel}" data-date="${dStr}" aria-label="${dStr}"></button>`;
+        const frz = (entry && entry.frozen && !entry.dailyDone && lvl === 0) ? ' frozen' : '';
+        cellsHtml += `<button type="button" class="contrib-cell lvl-${lvl}${sel}${frz}" data-date="${dStr}" aria-label="${dStr}"></button>`;
       }
     }
     weeksHtml += `<div class="contrib-week">${cellsHtml}</div>`;
@@ -1538,6 +1692,10 @@ function toggleGraduateLongTerm() {
    リッチ宝箱＆Gem受け取り演出
    ============================== */
 function giveReward(title, desc, gemAmount, chestVariant = 'gold') {
+  queueCelebration({ type: 'reward', title, desc, gemAmount, chestVariant });
+}
+
+function showRewardStep(title, desc, gemAmount, chestVariant = 'gold') {
   if (pendingRewardGems > 0) {
     document.getElementById('gem-count').textContent = state.gems;
   }
@@ -1600,24 +1758,27 @@ function claimReward(fromPopstate = false) {
   const startGems = pendingRewardBaseGems;
   if (amount <= 0) {
     closeModalEl('reward-modal', fromPopstate);
+    finishCelebration();
     return;
   }
   pendingRewardGems = 0;
-
-  const heroRect = document.getElementById('reward-counter-icon').getBoundingClientRect();
-  const targetRect = document.getElementById('gem-icon').getBoundingClientRect();
-
+  const fromEl = document.getElementById('reward-counter-icon');
+  const fromRect = fromEl.getBoundingClientRect();
   closeModalEl('reward-modal', fromPopstate);
+  flyGemsToHeader(fromRect, startGems, amount, finishCelebration);
+}
 
+// 画面上の位置からヘッダーのGemへ飛ばし、着弾ごとに数字を増やす
+function flyGemsToHeader(fromRect, startGems, amount, onDone) {
+  const targetRect = document.getElementById('gem-icon').getBoundingClientRect();
   const flyCount = Math.min(8, Math.max(4, Math.floor(amount / 6)));
   const endGems = startGems + amount;
-
   const gemCountEl = document.getElementById('gem-count');
   const gemPill = document.getElementById('gem-stat-pill');
 
   spawnFlyingGems(
-    heroRect.left + heroRect.width / 2,
-    heroRect.top + heroRect.height / 2,
+    fromRect.left + fromRect.width / 2,
+    fromRect.top + fromRect.height / 2,
     targetRect.left + targetRect.width / 2,
     targetRect.top + targetRect.height / 2,
     flyCount,
@@ -1632,18 +1793,281 @@ function claimReward(fromPopstate = false) {
     () => {
       gemCountEl.textContent = endGems;
       setTimeout(() => gemPill.classList.remove('bump'), 200);
+      if (onDone) setTimeout(onDone, 250);
     }
   );
 }
 
+/* ==============================
+   セレブレーション（全画面演出）キュー
+   reward → streak → milestone のように順番に再生する
+   ============================== */
+function queueCelebration(step) {
+  celebrationQueue.push(step);
+  if (!currentCelebration) runNextCelebration();
+}
+
+function runNextCelebration() {
+  if (currentCelebration || celebrationQueue.length === 0) return;
+  currentCelebration = celebrationQueue.shift();
+  const step = currentCelebration;
+  if (step.type === 'reward') {
+    showRewardStep(step.title, step.desc, step.gemAmount, step.chestVariant);
+  } else {
+    showCelebrateScreen(step);
+  }
+}
+
+function finishCelebration() {
+  currentCelebration = null;
+  if (celebrationQueue.length > 0) {
+    setTimeout(runNextCelebration, 180);
+  }
+}
+
+function celebrationLater(fn, ms) {
+  celebrationTimers.push(setTimeout(fn, prefersReducedMotion() ? Math.min(ms, 120) : ms));
+}
+function clearCelebrationTimers() {
+  celebrationTimers.forEach(clearTimeout);
+  celebrationTimers = [];
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function haptic(pattern) {
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+}
+
+function checkPendingNotices() {
+  if (state.pendingFreezeNotice) {
+    const notice = state.pendingFreezeNotice;
+    delete state.pendingFreezeNotice;
+    saveState();
+    queueCelebration({ type: 'freezeUsed', ...notice });
+  }
+}
+
+// 今週（月〜日）のカレンダー行
+function buildWeekRowHtml(highlightDates = [], todayAnimating = false) {
+  const today = getTodayStr();
+  const [y, m, d] = today.split('-').map(Number);
+  const dow = new Date(y, m - 1, d).getDay(); // 0=日
+  const mondayOffset = (dow + 6) % 7;
+  const labels = ['月', '火', '水', '木', '金', '土', '日'];
+  let html = '';
+  for (let i = 0; i < 7; i++) {
+    const dStr = shiftDateStr(today, i - mondayOffset);
+    const entry = (state.activityLog || {})[dStr];
+    let status = 'empty';
+    if (dStr > today) status = 'future';
+    else if (entry && entry.dailyDone) status = 'done';
+    else if (entry && entry.frozen) status = 'frozen';
+    const isToday = dStr === today;
+    const hl = highlightDates.includes(dStr) ? ' hl' : '';
+    let cls = `week-day ${status}${isToday ? ' today' : ''}${hl}`;
+    if (isToday && todayAnimating && status === 'done') cls = `week-day done pending today`;
+    const iconSvg = status === 'frozen'
+      ? `<svg viewBox="0 0 20 20"><path d="M10 2V18M3 6L17 14M17 6L3 14" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/></svg>`
+      : `<svg viewBox="0 0 20 20"><path d="M5 10.5L8.5 14L15 6.5" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
+    html += `
+      <div class="${cls}" data-date="${dStr}">
+        <div class="week-label">${labels[i]}</div>
+        <div class="week-dot">${iconSvg}</div>
+      </div>`;
+  }
+  return `<div class="week-row">${html}</div>`;
+}
+
+function rollNumberHtml(from, to) {
+  return `<div class="num-roll"><div class="num-roll-inner"><span>${from}</span><span>${to}</span></div></div>`;
+}
+
+function streakMessage(n) {
+  if (n === 1) return '最初の1日を達成！明日もDailyをクリアして記録をのばそう。';
+  if (n < 7) return `あと${7 - n}日で1週間連続！この調子でいこう。`;
+  if (n < 30) return `いい流れ！あと${30 - n}日で30日連続です。`;
+  return '素晴らしい継続力！明日も火を絶やさないように。';
+}
+
+function showCelebrateScreen(step) {
+  clearCelebrationTimers();
+  const modal = document.getElementById('celebrate-modal');
+  const body = document.getElementById('celebrate-body');
+  const btn = document.getElementById('celebrate-btn');
+  modal.className = 'celebrate-screen';
+  btn.className = 'duo-btn large-btn orange';
+  btn.textContent = 'つづける';
+  btn.classList.add('btn-wait');
+
+  if (step.type === 'streak') {
+    modal.classList.add('theme-streak');
+    body.innerHTML = `
+      <div class="cel-flame-stage" id="cel-flame-stage">
+        <div class="cel-flame cel-flame-off">${getBigFlameSvg(false)}</div>
+        <div class="cel-flame cel-flame-on">${getBigFlameSvg(true)}</div>
+      </div>
+      <div class="cel-streak-num">${rollNumberHtml(step.from, step.to)}</div>
+      <div class="cel-streak-label">日連続記録！</div>
+      <div class="week-card">${buildWeekRowHtml([], true)}</div>
+      <p class="cel-msg">${streakMessage(step.to)}</p>`;
+    openModalEl('celebrate-modal');
+
+    celebrationLater(() => {
+      const stage = document.getElementById('cel-flame-stage');
+      stage.classList.add('ignite');
+      playSound('ignite');
+      haptic([20, 40, 30]);
+      const r = stage.getBoundingClientRect();
+      spawnEmbers(r.left + r.width / 2, r.top + r.height * 0.6);
+    }, 450);
+    celebrationLater(() => {
+      body.querySelector('.num-roll').classList.add('rolled');
+      playSound('roll');
+    }, 950);
+    celebrationLater(() => {
+      const t = body.querySelector('.week-day.pending');
+      if (t) { t.classList.remove('pending'); t.classList.add('pop'); playSound('check'); haptic(15); }
+    }, 1450);
+    celebrationLater(() => btn.classList.remove('btn-wait'), 1700);
+
+  } else if (step.type === 'milestone') {
+    modal.classList.add('theme-milestone');
+    pendingRewardBaseGems = state.gems;
+    pendingRewardGems = step.gems;
+    state.gems += step.gems;
+    saveState();
+    updateHeaderStats();
+    body.innerHTML = `
+      <div class="sunburst-bg cel-sunburst"></div>
+      <div class="cel-mascot cel-mascot-jump">${getMascotSvg('cheer')}</div>
+      <div class="cel-milestone-badge"><span>${step.days}</span><small>日</small></div>
+      <h2 class="cel-title">${step.days}日連続達成！</h2>
+      <p class="cel-msg">節目のボーナスをどうぞ。ここまで積み上げた自分をほめよう！</p>
+      <div class="reward-counter-pill cel-gem-pill" id="cel-gem-pill">${getIcon('gem')}<span class="plus-sign">+</span><span>${step.gems}</span></div>`;
+    btn.textContent = 'うけとる';
+    btn.classList.replace('orange', 'green');
+    openModalEl('celebrate-modal');
+    celebrationLater(() => {
+      playSound('fanfare');
+      haptic([30, 50, 30, 50, 60]);
+      const r = body.querySelector('.cel-milestone-badge').getBoundingClientRect();
+      spawnBurst(r.left + r.width / 2, r.top + r.height / 2, 40, false);
+    }, 350);
+    celebrationLater(() => btn.classList.remove('btn-wait'), 1100);
+
+  } else if (step.type === 'freezeUsed') {
+    modal.classList.add('theme-ice');
+    const daysText = step.used > 1 ? `${step.used}日分のお休み` : '昨日のお休み';
+    body.innerHTML = `
+      <div class="cel-shield-stage" id="cel-shield-stage">${getBigShieldSvg()}</div>
+      <h2 class="cel-title ice">Streak Freezeが<br>記録を守りました！</h2>
+      <p class="cel-msg">${daysText}をカバーしたので、<b>${step.streak}日</b>の連続記録はそのままです。</p>
+      <div class="week-card ice">${buildWeekRowHtml(step.dates)}</div>
+      <div class="freeze-left">残りのStreak Freeze：${rollNumberHtml(step.before, step.after)}個</div>
+      <div class="cel-mascot cel-mascot-small">${getMascotSvg('relieved')}</div>`;
+    btn.textContent = 'よかった！';
+    btn.classList.replace('orange', 'blue');
+    displayFreezeOverride = step.before;
+    updateHeaderStats();
+    openModalEl('celebrate-modal');
+
+    celebrationLater(() => {
+      document.getElementById('cel-shield-stage').classList.add('shake');
+      playSound('shake');
+    }, 400);
+    celebrationLater(() => {
+      const stage = document.getElementById('cel-shield-stage');
+      stage.classList.remove('shake');
+      stage.classList.add('cracked');
+      playSound('crack');
+      haptic([40, 30, 60]);
+      const r = stage.getBoundingClientRect();
+      spawnIceShards(r.left + r.width / 2, r.top + r.height / 2);
+    }, 1150);
+    celebrationLater(() => {
+      body.querySelectorAll('.week-day.hl').forEach(el => el.classList.add('freeze-in'));
+      playSound('chime');
+    }, 1650);
+    celebrationLater(() => {
+      body.querySelector('.freeze-left .num-roll').classList.add('rolled');
+    }, 2000);
+    celebrationLater(() => btn.classList.remove('btn-wait'), 2100);
+
+  } else if (step.type === 'freezeBought') {
+    modal.classList.add('theme-ice');
+    body.innerHTML = `
+      <div class="cel-shield-stage equip" id="cel-shield-stage">${getBigShieldSvg()}</div>
+      <h2 class="cel-title ice">Streak Freezeを装備！</h2>
+      <p class="cel-msg">Dailyができなかった日があっても、1日分だけ連続記録を守ってくれます。</p>
+      <div class="freeze-left">保有数：${rollNumberHtml(step.before, step.after)}個</div>`;
+    btn.textContent = 'OK';
+    btn.classList.replace('orange', 'blue');
+    openModalEl('celebrate-modal');
+    playSound('chime');
+    haptic(25);
+    celebrationLater(() => {
+      const r = document.getElementById('cel-shield-stage').getBoundingClientRect();
+      spawnIceShards(r.left + r.width / 2, r.top + r.height / 2, 14, true);
+    }, 300);
+    celebrationLater(() => body.querySelector('.freeze-left .num-roll').classList.add('rolled'), 650);
+    celebrationLater(() => btn.classList.remove('btn-wait'), 800);
+  }
+}
+
+function advanceCelebration(fromPopstate = false) {
+  const step = currentCelebration;
+  if (!step || step.type === 'reward') return;
+  const btn = document.getElementById('celebrate-btn');
+  if (btn.classList.contains('btn-wait') && !fromPopstate) return;
+  clearCelebrationTimers();
+
+  if (step.type === 'milestone') {
+    const pillRect = document.getElementById('cel-gem-pill').getBoundingClientRect();
+    const base = pendingRewardBaseGems, amount = pendingRewardGems;
+    pendingRewardGems = 0;
+    closeModalEl('celebrate-modal', fromPopstate);
+    flyGemsToHeader(pillRect, base, amount, finishCelebration);
+    return;
+  }
+
+  closeModalEl('celebrate-modal', fromPopstate);
+
+  if (step.type === 'streak') {
+    displayStreakOverride = null;
+    updateHeaderStats();
+    bumpPill(document.querySelector('.stat-pill.streak'), 'ignite-bump');
+    const r = document.getElementById('streak-icon').getBoundingClientRect();
+    spawnEmbers(r.left + r.width / 2, r.top + r.height / 2, 10);
+  } else if (step.type === 'freezeUsed' || step.type === 'freezeBought') {
+    displayFreezeOverride = null;
+    updateHeaderStats();
+    bumpPill(document.getElementById('freeze-stat-pill'), 'bump');
+    if (step.type === 'freezeBought') playSound('gemHit', 2);
+  }
+  setTimeout(finishCelebration, 350);
+}
+
+function bumpPill(el, cls) {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), 650);
+}
+
 function updateHeaderStats() {
-  document.getElementById('streak-icon').innerHTML = getIcon(state.streak > 0 ? 'flame' : 'flameOff', 'md');
-  document.getElementById('streak-count').textContent = state.streak;
+  const shownStreak = displayStreakOverride !== null ? displayStreakOverride : state.streak;
+  document.getElementById('streak-icon').innerHTML = getIcon(shownStreak > 0 ? 'flame' : 'flameOff', 'md');
+  document.getElementById('streak-count').textContent = shownStreak;
   document.getElementById('gem-count').textContent = pendingRewardGems > 0 ? pendingRewardBaseGems : state.gems;
   const freezePill = document.getElementById('freeze-stat-pill');
-  if (state.streakFreezes > 0) {
+  const shownFreezes = displayFreezeOverride !== null ? displayFreezeOverride : state.streakFreezes;
+  if (shownFreezes > 0) {
     freezePill.classList.remove('hidden');
-    document.getElementById('freeze-count').textContent = state.streakFreezes;
+    document.getElementById('freeze-count').textContent = shownFreezes;
   } else {
     freezePill.classList.add('hidden');
   }
@@ -1741,11 +2165,13 @@ function buyStreakFreeze() {
     return;
   }
   state.gems -= FREEZE_COST;
+  const before = state.streakFreezes;
   state.streakFreezes += 1;
+  displayFreezeOverride = before;
   saveState();
-  playSound('gemHit', 2);
   updateHeaderStats();
   renderSettingsModal();
+  queueCelebration({ type: 'freezeBought', before, after: state.streakFreezes });
 }
 function changeDayResetHour(val) {
   const hour = parseInt(val, 10);
@@ -1804,7 +2230,9 @@ function importBackupData(event) {
 }
 
 window.addEventListener('popstate', () => {
-  if (!document.getElementById('reward-modal').classList.contains('hidden')) {
+  if (!document.getElementById('celebrate-modal').classList.contains('hidden')) {
+    advanceCelebration(true);
+  } else if (!document.getElementById('reward-modal').classList.contains('hidden')) {
     claimReward(true);
   } else if (!document.getElementById('schedule-modal').classList.contains('hidden')) {
     closeScheduleModal(true);
@@ -1826,6 +2254,7 @@ document.addEventListener('visibilitychange', () => {
     loadState();
     updateHeaderStats();
     render();
+    checkPendingNotices();
   } else if (!state.isCustomMd) {
     checkExternalMdUpdate(true);
   }
