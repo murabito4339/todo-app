@@ -58,6 +58,7 @@ function parseGoalsMd(mdText) {
   let lastParentPriority = 0;
   let lastParentBody = '';
   let lastTask = null;
+  let lastParent = null;      // 子タスクをぶら下げる親
   const parsedTasks = [];
 
   lines.forEach((rawLine) => {
@@ -71,6 +72,7 @@ function parseGoalsMd(mdText) {
     if (trimmed.startsWith('## ')) {
       currentCategory = trimmed.slice(3).trim();
       lastTask = null;
+      lastParent = null;
       return;
     }
 
@@ -122,11 +124,18 @@ function parseGoalsMd(mdText) {
         detail: '',
         priority,
         isSubtask,
-        mdChecked
+        mdChecked,
+        children: [],
+        isGroup: false
       };
+      if (!isSubtask) lastParent = lastTask;
+      else if (lastParent) lastParent.children.push(lastTask);
       parsedTasks.push(lastTask);
     }
   });
+
+  // 子タスクを持つタスクは「まとめ」として扱う（自分ではチェックせず、子タスクが全部終わると完了）
+  parsedTasks.forEach(t => { t.isGroup = t.children.length > 0; });
 
   return { bannerText, tasks: parsedTasks };
 }

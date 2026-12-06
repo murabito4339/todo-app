@@ -93,7 +93,7 @@ function renderSubjectPage(subject, tasks) {
   if (!selectedSubjectDate) selectedSubjectDate = todayStr;
   const { counts, detail } = getSubjectDailyCounts(subject);
   const info = getSubjectStreakInfo(subject);
-  const subjectTasks = tasks.filter(t => t.category === subject);
+  const subjectTasks = tasks.filter(t => t.category === subject && !t.isGroup);
   const taskById = new Map(tasks.map(t => [t.id, t]));
   const nameOf = (id) => (taskById.get(id) ? taskById.get(id).text : id.split('::').slice(1).join(' / '));
   const iconName = CATEGORY_ICON_MAP[subject] || 'folder';
