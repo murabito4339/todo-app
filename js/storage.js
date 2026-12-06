@@ -116,8 +116,12 @@ function migrateUiState() {
     delete state.collapsed;
     // 一時的に入っていた別バージョンの画面設定は使わないので消す
     ['view', 'taskFilter', 'todayPlan', 'theme'].forEach(k => delete state[k]);
-    if (!['home', 'all', '0', '1', '2', '3', '4'].includes(String(state.activeFilter))) state.activeFilter = '0';
     state.uiVersion = 3;
+    changed = true;
+  }
+  // 下のタブは ホーム / Daily / 隔日 / 隔週 / 中長期 の5つ（イベントはホームに統合、すべては廃止）
+  if (!['home', '0', '1', '2', '3'].includes(String(state.activeFilter))) {
+    state.activeFilter = String(state.activeFilter) === '4' ? 'home' : '0';
     changed = true;
   }
   if (!state.expanded || typeof state.expanded !== 'object') { state.expanded = {}; changed = true; }

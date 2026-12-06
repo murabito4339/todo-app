@@ -153,3 +153,41 @@
 .settings-link-chev { display: inline-flex; color: var(--text-sub); transform: rotate(-90deg); }
 .duo-btn.danger { background: #C62828; border-bottom: 3px solid #8E1C1C; color: #FFFFFF; min-height: 44px; }
 .danger-zone .settings-title { color: var(--duo-red-ink); }
+
+/* ---------- ホームのイベント欄（旧「イベント」タブ） ---------- */
+.home-event-list { display: flex; flex-direction: column; gap: 6px; }
+.home-event-row {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  font-family: inherit;
+  color: var(--text-main);
+  text-align: left;
+  background: #F7F7F7;
+  border: 2px solid #EEEEEE;
+  border-radius: 12px;
+}
+.home-event-row.soon { background: #FFF4E5; border-color: #FFD8A8; }
+.home-event-row.today {
+  background: #FFF6F6;
+  border: 2px solid var(--duo-red);
+  border-bottom: 4px solid #D33131;
+  cursor: pointer;
+}
+.home-event-row.today:active { transform: translateY(2px); }
+.home-event-row.today.done { background: #F7F7F7; border-color: #EEEEEE; border-bottom-color: #E5E5E5; }
+.home-event-row.today.done .home-event-name { text-decoration: line-through; color: #8A8A8A; }
+.home-event-row .check-btn { margin-top: 0; }
+.home-event-icon { display: inline-flex; width: 26px; justify-content: center; color: var(--text-sub); }
+.home-event-main { display: flex; flex-direction: column; min-width: 0; }
+.home-event-name { font-size: 0.9rem; font-weight: 800; }
+.home-event-when { display: inline-flex; align-items: center; gap: 3px; font-size: 0.74rem; font-weight: 700; color: var(--text-sub); margin-top: 1px; }
+.home-event-when.is-today { color: var(--duo-red-ink); }
+.home-events .home-card-header .duo-btn { min-height: 40px; }
+
+/* ホームタブ：開催日は赤いバッジ */
+.nav-tab.p-home.has-today-event:not(.active) .nav-badge { background: var(--duo-red-ink); color: #FFFFFF; }
+.home-event-row.done .check-btn { background: var(--duo-green); border-color: var(--duo-green-dark); }

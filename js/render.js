@@ -4,31 +4,22 @@ function renderNavigationBar(groups) {
   const nav = document.getElementById('priority-nav');
   const countRemaining = (arr) => arr.filter(t => !isTaskDoneNow(t)).length;
 
-  const eventCombined = [...groups.event, ...groups[4]];
+  // イベント（優先度4）はホームにまとめた。開催日は「ホーム」に赤いバッジを出す
   const hasTodayEvent = groups.event.some(t => !isTaskDoneNow(t));
 
   const tabs = [
-    { key: 'home', icon: 'home', label: 'ホーム', theme: 'p-home', total: 0, count: 0 },
+    {
+      key: 'home',
+      icon: 'home',
+      label: 'ホーム',
+      theme: 'p-home' + (hasTodayEvent ? ' has-today-event' : ''),
+      total: groups.event.length,
+      count: countRemaining(groups.event)
+    },
     { key: '0', icon: 'flame', label: 'Daily', theme: 'p-0', total: groups[0].length, count: countRemaining(groups[0]) },
     { key: '1', icon: 'repeat', label: '隔日', theme: 'p-1', total: groups[1].length, count: countRemaining(groups[1]) },
     { key: '2', icon: 'week', label: '隔週', theme: 'p-2', total: groups[2].length, count: countRemaining(groups[2]) },
-    { key: '3', icon: 'mountain', label: '中長期', theme: 'p-3', total: groups[3].length, count: countRemaining(groups[3]) },
-    {
-      key: '4',
-      icon: hasTodayEvent ? 'bolt' : 'trophy',
-      label: 'イベント',
-      theme: 'p-4' + (hasTodayEvent ? ' has-today-event' : ''),
-      total: eventCombined.length,
-      count: hasTodayEvent ? countRemaining(groups.event) : countRemaining(eventCombined)
-    },
-    {
-      key: 'all',
-      icon: 'layers',
-      label: 'すべて',
-      theme: 'p-all',
-      total: Object.values(groups).flat().length,
-      count: Object.values(groups).flat().filter(t => !isTaskDoneNow(t)).length
-    }
+    { key: '3', icon: 'mountain', label: '中長期', theme: 'p-3', total: groups[3].length, count: countRemaining(groups[3]) }
   ];
 
   nav.innerHTML = '';
@@ -105,7 +96,7 @@ function render() {
   // 他タブ閲覧中に未完了の当日イベントがある場合はジャンプバナーを表示
   const alertEl = document.getElementById('today-event-banner');
   const remainingTodayEvents = groups.event.filter(t => !isTaskDoneNow(t));
-  if (remainingTodayEvents.length > 0 && state.activeFilter !== '4' && state.activeFilter !== 'all') {
+  if (remainingTodayEvents.length > 0 && state.activeFilter !== 'home') {
     const names = remainingTodayEvents.map(t => escapeHtml(t.text)).join(' / ');
     alertEl.innerHTML = `
       <button type="button" class="today-event-alert" onclick="jumpToEventsTab()">
@@ -398,10 +389,12 @@ function render() {
 }
 
 function jumpToEventsTab() {
-  state.activeFilter = '4';
+  closeSubjectPage();
+  state.activeFilter = 'home';
   saveState();
   render();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const el = document.getElementById('home-events');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function toggleHideCompleted() {
@@ -411,9 +404,7 @@ function toggleHideCompleted() {
 }
 
 function toggleAllCollapse() {
-  const keys = state.activeFilter === 'all'
-    ? [1, 2, 3, 4, 0].map(k => `sec::${k}`).concat(currentVisibleCatKeys)
-    : currentVisibleCatKeys;
+  const keys = currentVisibleCatKeys;
   if (keys.length === 0) return;
   const anyOpen = keys.some(k => state.expanded[k]);
   keys.forEach(k => {
