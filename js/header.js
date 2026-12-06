@@ -19,9 +19,9 @@ function initStaticIcons() {
   document.getElementById('collapse-all-btn').innerHTML = `${getIcon('folder', 'sm')} <span>すべて開閉</span>`;
 }
 
-function updateHeaderStats() {
+function updateHeaderStats(forceFlame = false) {
   const shownStreak = displayStreakOverride !== null ? displayStreakOverride : state.streak;
-  document.getElementById('streak-icon').innerHTML = getIcon(shownStreak > 0 ? 'flame' : 'flameOff', 'md');
+  renderHeaderFlame(shownStreak, forceFlame);
   document.getElementById('streak-count').textContent = shownStreak;
   document.getElementById('gem-count').textContent = pendingRewardGems > 0 ? pendingRewardBaseGems : state.gems;
   const freezePill = document.getElementById('freeze-stat-pill');

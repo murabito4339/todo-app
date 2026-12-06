@@ -125,6 +125,8 @@ window.addEventListener('popstate', () => {
     closeEditorModal(true);
   } else if (!document.getElementById('settings-modal').classList.contains('hidden')) {
     closeSettingsModal(true);
+  } else if (!document.getElementById('weak-modal').classList.contains('hidden')) {
+    closeWeakModal(true);
   } else if (!document.getElementById('log-modal').classList.contains('hidden')) {
     closeLogModal(true);
   } else if (activeSubject) {

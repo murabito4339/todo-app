@@ -1,0 +1,155 @@
+/* streak.css : ヘッダーの炎と点火リング・「今日の炎」カード・弱火の確認画面・色の段階 */
+
+/* ---------- ヘッダーの炎 ---------- */
+.streak-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+}
+.streak-icon-wrap .streak-flame { display: inline-flex; }
+.streak-ring {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  pointer-events: none;
+}
+
+/* ---------- 今日の炎（Daily一覧の先頭） ---------- */
+.streak-goal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 6px;
+  background: #FFFFFF;
+  border: 2px solid var(--duo-gray);
+  border-bottom-width: 4px;
+  border-radius: 16px;
+}
+.streak-goal.lit { border-color: #FFD9A0; background: #FFF8EC; }
+.streak-goal.weak { border-color: #F2E2C8; background: #FFFCF6; }
+.sg-flame { display: inline-flex; flex-shrink: 0; }
+.sg-flame .svg-icon.lg { width: 36px; height: 36px; }
+.streak-goal.weak .sg-flame { transform: scale(0.75); opacity: 0.8; }
+.sg-body { flex: 1; min-width: 0; }
+.sg-title { font-size: 0.95rem; font-weight: 800; color: var(--text-main); }
+.sg-sub { font-size: 0.78rem; font-weight: 700; color: var(--text-sub); margin-top: 1px; }
+.sg-dots { display: flex; gap: 6px; margin-top: 8px; }
+.sg-dot {
+  flex: 1;
+  height: 8px;
+  max-width: 64px;
+  border-radius: 999px;
+  background: #EFEFEF;
+  transition: background-color 0.25s var(--ease-out);
+}
+.sg-dot.on { background: var(--sg-color, var(--duo-orange)); }
+
+/* わざと目立たない文字リンク（ボタンらしく見せない） */
+.sg-weak-row { text-align: right; margin: 0 4px 16px; }
+.sg-weak-link {
+  position: relative;
+  background: none;
+  border: none;
+  padding: 6px 0;
+  min-height: 32px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--duo-gray-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+/* 見た目は小さいままタップ領域だけ 48px 確保する */
+.sg-weak-link::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 48px; transform: translateY(-50%); }
+.sg-weak-link.disabled { text-decoration: none; cursor: default; }
+
+/* ---------- 弱火の確認画面 ---------- */
+.weak-card { text-align: center; }
+.weak-compare { display: flex; justify-content: center; gap: 14px; margin: 4px 0 10px; }
+.weak-flame-box {
+  flex: 1;
+  max-width: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px 8px;
+  border-radius: 14px;
+  border: 2px solid #FFD9A0;
+  background: #FFF8EC;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--duo-orange-ink);
+}
+.weak-flame-box.dim { border-color: var(--duo-gray); background: #F7F7F7; color: var(--text-sub); }
+.weak-flame { height: 56px; display: flex; align-items: flex-end; justify-content: center; }
+.weak-heading { justify-content: center; }
+.weak-terms {
+  text-align: left;
+  margin: 0 0 16px;
+  padding: 10px 12px 10px 28px;
+  background: #F7F7F7;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-sub);
+  line-height: 1.6;
+}
+.weak-hold-btn {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  margin-top: 10px;
+  min-height: 48px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 2px solid var(--duo-gray);
+  background: #FFFFFF;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-sub);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.weak-hold-fill {
+  position: absolute;
+  inset: 0;
+  background: #EDEDED;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.weak-hold-label { position: relative; }
+
+/* ---------- ストリーク画面：色の段階・弱火 ---------- */
+.cel-flame-up { opacity: 0; }
+.cel-tier-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 2px solid var(--tier-color, var(--duo-orange));
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.celebrate-screen.flame-red { background: #FFF5F5; }
+.celebrate-screen.flame-purple { background: #FBF4FF; }
+.celebrate-screen.flame-blue { background: #F0FAFF; }
+.celebrate-screen.flame-gold { background: #FFFBEA; }
+.celebrate-screen.is-weak { background: #FFFFFF; }
+
+/* 弱火の日は週カレンダーの丸を薄い色にする */
+.week-day.done.weak .week-dot { background: #FFD9A0; }

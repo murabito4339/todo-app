@@ -123,17 +123,9 @@ function onToggleTask(task, isTodayEvent, cardEl) {
     return;
   }
   if (!wasDone && task.priority === 0) {
-    // ストリークは「Dailyを1件以上完了」で続く（Duolingoの継続条件の緩和にならう）
-    let streakStep = null;
-    if (state.lastStreakDate !== todayStr) {
-      const from = state.streak;
-      state.streak += 1;
-      state.lastStreakDate = todayStr;
-      state.bestStreak = Math.max(state.bestStreak || 0, state.streak);
-      displayStreakOverride = from;
-      streakStep = { type: 'streak', from, to: state.streak };
-      recordActivity(todayStr, 0, 0, true);
-    }
+    // ストリークは「Dailyを STREAK_REQUIRED_DAILIES 個完了」で点火（js/streak.js）。
+    // 届かない日は「1つで記録をつなぐ」（弱火）を、わざと押しにくい確認画面から選べる
+    checkStreakAfterDaily(cardEl);
 
     // Dailyを全部終えた日は「パーフェクト」：全画面のお祝い → Gold宝箱
     const { tasks } = parseGoalsMd(currentMdText);
@@ -152,16 +144,11 @@ function onToggleTask(task, isTodayEvent, cardEl) {
     const isSubjectBonus = subjectDone && state.subjectDailyRewards[task.category] !== todayStr;
     if (isSubjectBonus) state.subjectDailyRewards[task.category] = todayStr;
 
-    if (streakStep || isPerfect || isSubjectBonus) {
+    if (isPerfect || isSubjectBonus) {
       saveState();
       updateHeaderStats();
     }
     if (isSubjectBonus) giveSubjectDailyBonus(task.category, cardEl);
-    if (streakStep) {
-      queueCelebration(streakStep);
-      const bonus = getMilestoneBonus(streakStep.to);
-      if (bonus > 0) queueCelebration({ type: 'milestone', days: streakStep.to, gems: bonus });
-    }
     if (isPerfect) {
       const subjects = [...new Set(dailies.map(t => t.category))];
       queueCelebration({ type: 'perfect', count: dailies.length, subjects });

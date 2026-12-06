@@ -90,45 +90,90 @@ function bumpEl(el, strength = 5) {
 
 /* ---------- 炎（ストリーク画面） ---------- */
 
-// 3層をノイズで揺らす。芯は少し遅れて追いかける（重なり合う動き）
-function startFlameFlicker(stage) {
+// 3層＋炎の舌をノイズで揺らす。芯は少し遅れて追いかける（重なり合う動き）
+// energy（0〜1）：継続日数が長いほど大きく速く揺れる
+function startFlameFlicker(flameEl, energy = 0.3) {
+  const e = 0.6 + energy * 1.2;
   const layers = [
-    { el: stage.querySelector('.cel-flame-on .fl-outer'), amp: 0.035, skew: 2.2, speed: 1.1, lag: 0 },
-    { el: stage.querySelector('.cel-flame-on .fl-mid'), amp: 0.06, skew: 3.5, speed: 1.6, lag: 0.08 },
-    { el: stage.querySelector('.cel-flame-on .fl-core'), amp: 0.09, skew: 4.5, speed: 2.2, lag: 0.16 }
+    { sel: '.fl-outer', amp: 0.035, skew: 2.2, speed: 1.1, lag: 0 },
+    { sel: '.fl-mid', amp: 0.06, skew: 3.5, speed: 1.6, lag: 0.08 },
+    { sel: '.fl-core', amp: 0.09, skew: 4.5, speed: 2.2, lag: 0.16 }
   ];
   const n = Motion.makeNoise();
   const n2 = Motion.makeNoise();
   layers.forEach((L) => {
-    if (!L.el) return;
-    Motion.origin(L.el, '50% 100%');
-    Motion.idle(L.el, 'flicker', (t) => {
+    const el = flameEl.querySelector(L.sel);
+    if (!el) return;
+    Motion.origin(el, '50% 100%');
+    Motion.idle(el, 'flicker', (t) => {
       const tt = t - L.lag;
-      const stretch = n(tt * L.speed) * L.amp;
-      return {
-        scaleY: stretch,
-        scaleX: -stretch * 0.5,
-        skewX: n2(tt * L.speed * 0.8) * L.skew
-      };
+      const stretch = n(tt * L.speed * (0.8 + energy * 0.6)) * L.amp * e;
+      return { scaleY: stretch, scaleX: -stretch * 0.5, skewX: n2(tt * L.speed * 0.8) * L.skew * e };
+    });
+  });
+  // 炎の舌：左右ばらばらに伸び縮みし、ときどき大きく跳ねる（勢いがあるほど大きい）
+  flameEl.querySelectorAll('.fl-lick').forEach((lick, i) => {
+    const nl = Motion.makeNoise();
+    const dir = i === 0 ? -1 : 1;
+    Motion.origin(lick, i === 0 ? '100% 100%' : '0% 100%');
+    const size = 0.35 + energy * 0.75;
+    Motion.idle(lick, 'lick', (t) => {
+      const v = nl(t * (1.8 + energy * 1.5));
+      const reach = Math.max(0, v) * 0.45 * e;
+      return { scale: size - 1 + reach, rotate: dir * v * 10 * e, skewX: -dir * v * 6 };
     });
   });
 }
 
+// 点火後、炎から火の粉が昇り続ける（勢いがあるほど多い）。画面が閉じたら止まる
+function startEmberStream(stage, energy, colors) {
+  if (Motion.reduced()) return;
+  const loop = () => {
+    if (!isShown(stage)) return;
+    const r = stage.getBoundingClientRect();
+    spawnEmbers(r.left + r.width / 2 + Motion.rand(-r.width * 0.2, r.width * 0.2), r.top + r.height * 0.35, 1 + Math.round(energy * 2), colors);
+    setTimeout(loop, Motion.rand(260, 520) * (1.25 - energy * 0.7));
+  };
+  setTimeout(loop, 200);
+}
+
 // 灰色の炎 → 予備動作でしぼむ → 下から伸び上がって点火
-async function igniteFlame(stage, onIgnite) {
+async function igniteFlame(stage, onIgnite, energy = 0.3, weak = false) {
   const off = stage.querySelector('.cel-flame-off');
   const on = stage.querySelector('.cel-flame-on');
   Motion.origin(off, '50% 92%', 'border-box');
   Motion.origin(on, '50% 92%', 'border-box');
-  // 予備動作：いったん縮こまる
-  await Motion.to(off, squashProps(0.86), { stiffness: 600, damping: 32 });
+  // 予備動作：いったん縮こまる（勢いのある日ほど深く）
+  await Motion.to(off, squashProps(0.9 - energy * 0.1), { stiffness: 600, damping: 32 });
   if (onIgnite) onIgnite();
   Motion.to(off, { opacity: 0, ...squashProps(1.15) }, Motion.springs.snappy);
-  // 点火：低く広い形から、勢いよく縦に伸びて、行き過ぎて戻る
+  // 点火：低く広い形から、勢いよく縦に伸びて、行き過ぎて戻る。弱火は控えめ
   Motion.set(on, { opacity: 1, scaleY: 0.2, scaleX: 1.5 });
-  Motion.to(on, { scaleY: 1 }, { stiffness: 300, damping: 13, velocity: { scaleY: 9 } });
+  Motion.to(on, { scaleY: 1 }, { stiffness: 300, damping: weak ? 22 : 13 - energy * 3, velocity: { scaleY: weak ? 4 : 9 + energy * 6 } });
   Motion.to(on, { scaleX: 1 }, { stiffness: 380, damping: 20 });
-  startFlameFlicker(stage);
+  startFlameFlicker(on, weak ? 0 : energy);
+}
+
+// 色が変わる日：今の色の炎が力をためて縮み → 震えて → 新しい色の炎が内側から噴き上がる
+async function upgradeFlameColor(stage, onBurst, energy) {
+  const on = stage.querySelector('.cel-flame-on');
+  const up = stage.querySelector('.cel-flame-up');
+  Motion.origin(up, '50% 92%', 'border-box');
+  await Motion.to(on, squashProps(0.78), { stiffness: 500, damping: 30 });
+  const n = Motion.makeNoise();
+  const start = performance.now();
+  const stop = Motion.idle(stage, 'charge', (t) => {
+    const p = Math.min(1, (performance.now() - start) / 420);
+    return { rotate: n(t * 26) * (1 + 5 * p), x: n(t * 21 + 5) * 3 * p };
+  });
+  await Motion.wait(420);
+  stop();
+  if (onBurst) onBurst();
+  Motion.to(on, { opacity: 0, ...squashProps(1.3) }, Motion.springs.snappy);
+  Motion.set(up, { opacity: 1, scaleY: 0.25, scaleX: 1.6 });
+  Motion.to(up, { scaleY: 1 }, { stiffness: 260, damping: 10, velocity: { scaleY: 14 } });
+  Motion.to(up, { scaleX: 1 }, { stiffness: 360, damping: 18 });
+  startFlameFlicker(up, energy);
 }
 
 /* ---------- マスコット「ホムラ」 ---------- */
