@@ -13,8 +13,25 @@
   --duo-gray: #E5E5E5;
   --duo-gray-dark: #AFAFAF;
   --text-main: #3C3C3C;
-  --text-sub: #777777;
+  --text-sub: #6F6F6F;        /* 白背景で 5.0:1 */
+  --text-muted: #8A8A8A;      /* 取り消し線の完了タスクなど、補助的な文字 */
   --bg: #FFFFFF;
+
+  /* 面と線（ダークモードでは css/theme-dark.css で上書き） */
+  --surface: #FFFFFF;         /* カード・モーダル */
+  --surface-2: #F7F7F7;       /* 薄いグレーの面（グレーボタン・チップ） */
+  --surface-3: #EFEFEF;       /* さらに一段濃い面（進捗バーの溝など） */
+  --border-soft: #EEEEEE;     /* 区切り線 */
+  --header-bg: rgba(255, 255, 255, 0.96);
+  --tint-green: #F1FCE6;  --tint-green-border: #CBEFA9;
+  --tint-blue: #E8F8FE;   --tint-blue-border: #B6E8FC;
+  --tint-orange: #FFF4E5; --tint-orange-border: #FFD8A8;
+  --tint-gold: #FFF9E0;
+  --tint-red: #FFF0F0;    --tint-red-border: #FFBDBD;
+  --tint-purple: #F6ECFF;
+  --purple-ink: #7E22CE;
+  --duo-red-fill: #C62828;    /* 白文字を載せる赤い面 */
+  color-scheme: light;
 
   /* 文字用の濃い色（WCAG AA 4.5:1 以上を満たす）。明るいブランド色は面・枠・アイコンに使い、文字にはこちらを使う */
   --on-bright: #1F1F1F;        /* 明るい色の面に載せる文字（緑 7.9:1 / 青 6.7:1 / 橙 7.6:1） */

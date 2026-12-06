@@ -36,12 +36,12 @@
 | 6 | `fx.js` | Canvasパーティクル（`spawnBurst`, `spawnEmbers`, `spawnIceShards`）と飛行Gem（`spawnFlyingGems`）。 |
 | 7 | `markdown.js` | `goals.md` の取得・更新チェック・パース（`parseGoalsMd`）。 |
 | 8 | `tasks.js` | 完了判定（`isTaskDoneNow`, `isEventToday`）、状態表示、チェック時の処理（`onToggleTask`）。 |
-| 9 | `render.js` | タスク一覧・ボトムナビ・バナーの描画（`render`）と表示切替。 |
-| 10 | `home.js` | ホーム画面（Contributionsグラフ・継続サポート）。 |
+| 9 | `render.js` | 描画の入口（`render`）。3画面（`state.view`: `today` / `tasks` / `record`）の切り替え、下のナビ、「今日」画面と目標の選択、タスク一覧と絞り込みチップ、共通のタスクカード（`buildTaskCard`）。 |
+| 10 | `home.js` | 記録画面（`renderHomeView`：Contributionsグラフ・継続サポート・メモ）。 |
 | 11 | `log-modal.js` | 隔週・中長期タスクの学習ログモーダル。 |
 | 12 | `reward.js` | 宝箱モーダル（`giveReward`, `showRewardStep`, `claimReward`）とヘッダーへのGem飛行（`flyGemsToHeader`）。 |
 | 13 | `celebration.js` | 演出キュー（`queueCelebration`）と全画面セレブレーション（`showCelebrateScreen`, `advanceCelebration`）。 |
-| 14 | `header.js` | ヘッダーの数値更新（`updateHeaderStats`）、静的アイコンの初期化。 |
+| 14 | `header.js` | ヘッダーの数値更新（`updateHeaderStats`）、静的アイコンの初期化、テーマ（`applyTheme` / `setTheme`）。 |
 | 15 | `modals.js` | モーダル共通（`openModalEl` / `closeModalEl`）、予定・MD編集・設定・ショップ、戻るボタン（`popstate`）対応。 |
 | 16 | `main.js` | `initApp` によるアプリ起動、日付変更の検知、Service Worker登録。**必ず最後に読み込む。** |
 
@@ -55,9 +55,11 @@
 | `tasks.css` | 3階層のタスク一覧。 |
 | `modals.css` | モーダル共通・予定 / MD編集 / 設定・ショップ。 |
 | `reward.css` | 宝箱モーダルとGem受け取り演出。 |
-| `home.css` | ホーム画面とContributionsグラフ。 |
+| `home.css` | 記録画面とContributionsグラフ。 |
 | `log-modal.css` | 隔週・中長期カードと学習ログモーダル。 |
 | `celebration.css` | 全画面セレブレーション（ストリーク / 節目 / Streak Freeze）。 |
+| `today.css` | 「今日」画面・目標の選択・絞り込みチップ・3タブのナビ・設定画面の行。 |
+| `theme-dark.css` | ダークモード。`:root[data-theme="dark"]` で `base.css` の色変数を上書きする。 |
 
 ### ファイルを追加・分割するときのルール
 - 新しい `js/*.js` / `css/*.css` を作ったら、`index.html` の読み込みタグと `sw.js` の `URLS_TO_CACHE` の両方に追加する。
@@ -76,6 +78,7 @@
    - カラーパレット: Green `#58CC02`, Blue `#1CB0F6`, Gold `#FFC800`, Orange `#FF9600`, Red `#FF4B4B`, Purple `#CE82FF`, Border `#E5E5E5`。
    - **文字のコントラスト（WCAG AA 4.5:1）**: 明るいブランド色は面・枠・アイコンに使い、文字には `css/base.css` の文字用トークンを使う。明るい面の上の文字は `--on-bright`（#1F1F1F）、白背景の色付き文字は `--duo-green-ink` / `--duo-blue-ink` / `--duo-orange-ink` / `--duo-red-ink`。明るい緑・青・橙の上に白文字を載せない。
    - **タップ領域**: ボタンやタップできる要素は 48px 四方以上を確保する（見た目が小さいアイコンボタンは `::after` で領域だけ広げる）。
+   - **ダークモード**: 色は必ず `base.css` の変数（`--surface` / `--surface-2` / `--surface-3` / `--text-main` / `--text-sub` / `--duo-gray` / `--tint-*` / `--*-ink` など）を使い、`#FFFFFF` などを直接書かない。暗い値は `theme-dark.css` で定義する。白文字を載せる赤い面は `--duo-red-fill`。
    - **ズーム禁止にしない**: viewport に `user-scalable=no` / `maximum-scale` を付けない。
    - ボタン・カードは角丸（`12px〜16px`）＋太めの下ボーダー（`border-bottom: 3px〜4px`）＋押下時 `translateY(2px)` の立体感を持たせる。
 3. **日付処理のタイムゾーン注意**:
@@ -95,10 +98,15 @@
   - 行頭に2文字以上の空白がある場合（`  - [ ] ...`）は `isSubtask = true`（第3階層のインデント表示）とし、親タスクの優先度を引き継ぐ。
 - タスクIDは親タスクが `${category}::${body}`、子タスクが `${category}::${parentBody}::${body}` で生成されるため、並び順を変えても進捗履歴は維持される（文言を変えると別タスク扱いになる）。
 
-### 3階層UI構造
-- **第1階層**: 優先度セクション（`本日開催イベント` → `0` → `1` → `2` → `3` → `4` の順）。アコーディオン開閉可。上部タブで絞り込み可能。
-- **第2階層**: 教科ボックス（`.category-group`）。該当セクション内のタスクを出現順にグルーピング。全完了で緑色表示。開閉可。
-- **第3階層**: タスクカード（`.task-card`）およびインデントされた子タスク（`.subtask`）。
+### 画面構成（下のナビ：今日 / タスク / 記録）
+- **今日**（`state.view = 'today'`）: その日に取り組むタスクを最大 `TODAY_PLAN_MAX`（5）件選ぶ（`state.todayPlan = { date, ids }`）。日付が変わると選び直し。候補は本日開催イベント・未完了のDaily / 隔日・期限切れの隔週・未完了の中長期。選ばなかったDailyと完了した目標は `<details>` で折りたたむ。
+- **タスク**（`'tasks'`）: 3階層の一覧。上部チップで優先度を絞り込む（`state.taskFilter`）。
+  - **第1階層**: 優先度セクション（`本日開催イベント` → `0` → `1` → `2` → `3` → `4` の順）。「すべて」表示のときだけ見出しを出す。
+  - **第2階層**: 教科ボックス（`.category-group`）。閉じているときは1行のカードとして並ぶ。全完了で緑色表示。
+  - **第3階層**: タスクカード（`.task-card`）およびインデントされた子タスク（`.subtask`）。
+  - **既定はすべて閉じる・完了済みを隠す**。開いている見出しだけを `state.expanded` に保存する（本日開催イベントは常に開く）。
+- **記録**（`'record'`）: `home.js` の `renderHomeView`。
+- ヘッダーはストリーク・Gem・Freezeの数値と設定ボタンだけ。効果音・テーマ・予定・goals.md編集・リセットは設定画面にまとめる（設定から別のモーダルへは `swapModal` で切り替え、戻る操作の履歴を増やさない）。
 
 ---
 
@@ -127,9 +135,13 @@
     "isCustomMd": false,
     "omcDate": "YYYY-MM-DD",
     "abcDate": "YYYY-MM-DD",
-    "activeFilter": "0",
-    "hideCompleted": false,
-    "collapsed": {},
+    "theme": "auto",
+    "view": "today",
+    "taskFilter": "all",
+    "hideCompleted": true,
+    "expanded": {},
+    "todayPlan": { "date": "YYYY-MM-DD", "ids": ["教科::タスク名"] },
+    "uiVersion": 2,
     "bestStreak": 0,
     "activityLog": { "YYYY-MM-DD": { "count": 0, "dailyDone": false, "notes": 0, "frozen": false } },
     "pendingFreezeNotice": { "used": 1, "before": 2, "after": 1, "dates": ["YYYY-MM-DD"], "streak": 12 },
@@ -138,6 +150,8 @@
     }
   }
   ```
+- `uiVersion` が2未満（旧形式）の保存データは `migrateUiState()` で移行する（`activeFilter` → `taskFilter`、`collapsed` は破棄して既定の「閉じる」に戻す）。
+- 設定画面の「すべての記録をリセット」（`resetAllProgress()`）は、Gem・ストリーク・Freeze・活動ログ・`tasks`・`todayPlan` を消し、表示や予定などの設定は残す。
 - `activityLog[日付].dailyDone` はストリークが続いた日（Dailyを1件以上完了）、`perfect` はDailyを全部完了した日。
 - `activityLog[日付].frozen` はStreak Freezeで守った日（カレンダーとContributionsで水色表示）。
 - `pendingFreezeNotice` は `loadState()` でフリーズを消費したときだけ入り、起動後に「記録を守りました」画面を出したら削除される。
@@ -184,7 +198,5 @@
 - Gem演出の強化（着弾時の「+15」表示、Gemのきらめき、加速するカウントアップ）。
 - ストリークが途切れたときの画面と、再点火の演出。
 - タスクをチェックしたときのコンボ表示・進捗バーの光。
-- 「今日」タブ（Dailyなどから3〜5件を選んで今日の目標にする）とボトムナビの再編（優先度はフィルタチップへ）。
-- ダークモード（CSS変数＋`prefers-color-scheme`）。
 - ストリークが途切れたときの「修復チャレンジ」、Streak Freezeの所持上限（2個）。
 - 演出の3段階化（標準／控えめ／オフ）と、1日1回の通知。

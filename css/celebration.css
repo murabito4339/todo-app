@@ -7,7 +7,7 @@
   position: fixed;
   inset: 0;
   z-index: 150;
-  background: #FFFFFF;
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   padding: max(24px, env(safe-area-inset-top)) 22px max(20px, env(safe-area-inset-bottom));
@@ -15,8 +15,8 @@
   animation: celScreenIn 0.28s ease-out;
 }
 .celebrate-screen.hidden { display: none; }
-.celebrate-screen.theme-ice { background: linear-gradient(180deg, #E8F8FE 0%, #FFFFFF 70%); }
-.celebrate-screen.theme-milestone { background: #FFF9E0; }
+.celebrate-screen.theme-ice { background: linear-gradient(180deg, var(--tint-blue) 0%, var(--surface) 70%); }
+.celebrate-screen.theme-milestone { background: var(--tint-gold); }
 
 .celebrate-body {
   position: relative;
@@ -105,14 +105,14 @@
 /* --- 週カレンダー --- */
 .week-card {
   width: 100%;
-  background: #FFFFFF;
+  background: var(--surface);
   border: 2px solid var(--duo-gray);
   border-bottom-width: 4px;
   border-radius: 18px;
   padding: 14px 10px;
   animation: celRiseIn 0.4s 0.2s both ease-out;
 }
-.week-card.ice { border-color: #B6E8FC; }
+.week-card.ice { border-color: var(--tint-blue-border); }
 .week-row { display: flex; justify-content: space-between; }
 .week-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .week-label { font-size: 0.78rem; font-weight: 800; color: var(--duo-gray-dark); }
@@ -124,14 +124,14 @@
   transition: background 0.25s, transform 0.25s;
 }
 .week-dot svg { width: 18px; height: 18px; opacity: 0; transition: opacity 0.2s; }
-.week-day.future .week-dot { background: #F2F2F2; }
-.week-day.today:not(.done):not(.frozen) .week-dot { box-shadow: inset 0 0 0 3px var(--duo-orange); background: #FFFFFF; }
+.week-day.future .week-dot { background: var(--surface-2); }
+.week-day.today:not(.done):not(.frozen) .week-dot { box-shadow: inset 0 0 0 3px var(--duo-orange); background: var(--surface); }
 .week-day.done .week-dot { background: var(--duo-orange); }
 .week-day.done .week-dot svg { opacity: 1; }
 .week-day.frozen .week-dot { background: var(--duo-blue); }
 .week-day.frozen .week-dot svg { opacity: 1; }
 /* 今日：最初は空 → ポンと埋まる */
-.week-day.done.pending .week-dot { background: #FFFFFF; box-shadow: inset 0 0 0 3px var(--duo-orange); }
+.week-day.done.pending .week-dot { background: var(--surface); box-shadow: inset 0 0 0 3px var(--duo-orange); }
 .week-day.done.pending .week-dot svg { opacity: 0; }
 .week-day.pop .week-dot { animation: dotPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
 /* フリーズ画面：対象日は灰色 → 氷に変わる */
@@ -177,8 +177,8 @@
   font-size: 1rem;
   font-weight: 800;
   color: var(--duo-blue-ink);
-  background: #FFFFFF;
-  border: 2px solid #B6E8FC;
+  background: var(--surface);
+  border: 2px solid var(--tint-blue-border);
   border-radius: 999px;
   padding: 6px 16px;
   animation: celRiseIn 0.4s 0.45s both ease-out;

@@ -2,6 +2,7 @@
 
 async function initApp() {
   loadState();
+  applyTheme();
   requestPersistentStorage();
   initStaticIcons();
   updateHeaderStats();
@@ -25,6 +26,7 @@ document.addEventListener('visibilitychange', () => {
   if (lastRenderedDate && today !== lastRenderedDate) {
     lastRenderedDate = today;
     selectedContribDate = today;
+    todayPickerSelection = null;
     loadState();
     updateHeaderStats();
     render();

@@ -96,7 +96,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #E8F8FE;
+  background: var(--tint-blue);
   border: 2px solid var(--duo-blue);
   border-radius: 16px;
   padding: 8px 20px;
