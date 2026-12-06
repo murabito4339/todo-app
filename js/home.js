@@ -74,6 +74,8 @@ function renderHomeView(tasks) {
     + (selEntry.notes ? `・メモ ${selEntry.notes}件` : '');
 
   homeEl.innerHTML = `
+    <section class="home-card home-events" id="home-events"></section>
+
     <section class="home-card">
       <div class="home-card-header">
         <div class="home-card-title">${getIcon('flame', 'md')}<span>学習ストリーク</span></div>
@@ -157,6 +159,8 @@ function renderHomeView(tasks) {
       <div class="memo-feed" id="home-memo-feed"></div>
     </section>
   `;
+
+  renderHomeEvents(tasks);
 
   homeEl.querySelectorAll('.contrib-cell[data-date]').forEach((cell) => {
     cell.onclick = () => selectContribDate(cell.dataset.date);
@@ -253,4 +257,74 @@ function selectContribDate(dateStr) {
       + (entry.perfect ? '・Dailyパーフェクト' : (entry.dailyDone ? '・ストリーク達成' : ''))
       + (entry.notes ? `・メモ ${entry.notes}件` : '');
   }
+}
+
+/* ==============================
+   ホームのイベント欄（旧「イベント」タブ）
+   開催日のイベントはここでチェックする。開催日以外は次回の予定日を表示する
+   ============================== */
+function getNextEventDate(task) {
+  const todayStr = getTodayStr();
+  const upper = task.text.toUpperCase();
+  if (upper.includes('OMC')) return state.omcDate && diffDays(todayStr, state.omcDate) >= 0 ? state.omcDate : '';
+  if (upper.includes('ABC')) {
+    return (state.abcDate && diffDays(todayStr, state.abcDate) >= 0) ? state.abcDate : getNextSaturdayStr(todayStr);
+  }
+  return '';
+}
+
+function renderHomeEvents(tasks) {
+  const box = document.getElementById('home-events');
+  if (!box) return;
+  const events = tasks.filter(t => t.priority === 4);
+  if (events.length === 0) {
+    box.classList.add('hidden');
+    return;
+  }
+  const todayStr = getTodayStr();
+  const todays = events.filter(t => isEventToday(t));
+  const others = events.filter(t => !isEventToday(t))
+    .map(t => ({ task: t, date: getNextEventDate(t) }))
+    .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+
+  box.innerHTML = `
+    <div class="home-card-header">
+      <div class="home-card-title">${getIcon(todays.length ? 'bolt' : 'trophy', 'md')}<span>イベント</span></div>
+      <button type="button" class="duo-btn small-btn gray btn-with-icon" onclick="openScheduleModal()">${getIcon('calendar', 'sm')}<span>予定</span></button>
+    </div>
+    <div class="home-event-list" id="home-event-list"></div>
+  `;
+  const list = document.getElementById('home-event-list');
+
+  todays.forEach(task => {
+    const done = isTaskDoneNow(task);
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'home-event-row today' + (done ? ' done' : '');
+    row.setAttribute('aria-pressed', String(done));
+    row.innerHTML = `
+      <span class="check-btn" aria-hidden="true">${done ? getIcon('check', 'sm') : ''}</span>
+      <span class="home-event-main">
+        <span class="home-event-name">${escapeHtml(task.text)}</span>
+        <span class="home-event-when is-today">${getIcon('bolt', 'xs')}${done ? '参加済み' : '本日開催！'}</span>
+      </span>`;
+    row.onclick = () => onToggleTask(task, true, row);
+    list.appendChild(row);
+  });
+
+  others.forEach(({ task, date }) => {
+    const d = date ? diffDays(todayStr, date) : -1;
+    const when = date
+      ? `次回 ${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}（${d === 1 ? '明日' : `あと${d}日`}）`
+      : '予定日が未設定';
+    const row = document.createElement('div');
+    row.className = 'home-event-row' + (d > 0 && d <= 3 ? ' soon' : '');
+    row.innerHTML = `
+      <span class="home-event-icon" aria-hidden="true">${getIcon('calendar', 'sm')}</span>
+      <span class="home-event-main">
+        <span class="home-event-name">${escapeHtml(task.text)}</span>
+        <span class="home-event-when">${when}</span>
+      </span>`;
+    list.appendChild(row);
+  });
 }

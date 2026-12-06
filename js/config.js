@@ -21,13 +21,17 @@ let state = {
   omcDate: '',
   abcDate: '',
   activeFilter: '0',
-  hideCompleted: false,
-  collapsed: {},
+  hideCompleted: true,        // 完了済みは既定で隠す
+  expanded: {},               // 開いているセクション・教科（既定はすべて閉じる）
+  doneLog: {},                // { 'YYYY-MM-DD': { タスクID: 回数 } } 教科ごとのストリーク・ヒートマップ用
+  doneLogBackfilled: false,
+  uiVersion: 3,
   tasks: {}
 };
 
 let currentMdText = '';
 let currentVisibleCatKeys = [];
+let activeSubject = '';      // 教科ストリークページで表示中の教科（空なら通常の一覧）
 let pendingRewardGems = 0;
 let pendingRewardBaseGems = 0;
 let countInterval = null;

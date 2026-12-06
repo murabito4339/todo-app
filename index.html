@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="css/home.css">
   <link rel="stylesheet" href="css/log-modal.css">
   <link rel="stylesheet" href="css/celebration.css">
+  <link rel="stylesheet" href="css/subject.css">
 </head>
 <body>
 
@@ -44,14 +45,7 @@
         </div>
       </div>
       <div class="action-buttons">
-        <button class="duo-btn icon-btn" onclick="toggleSound()" id="sound-btn" title="効果音"></button>
-        <button class="duo-btn icon-btn" onclick="openSettingsModal()" id="settings-btn" title="設定・ショップ"></button>
-        <button class="duo-btn small-btn blue btn-with-icon" onclick="openScheduleModal()">
-          <span id="schedule-btn-icon"></span><span>予定</span>
-        </button>
-        <button class="duo-btn small-btn gray btn-with-icon" onclick="openEditorModal()">
-          <span id="editor-btn-icon"></span><span>MD</span>
-        </button>
+        <button type="button" class="duo-btn icon-btn" onclick="openSettingsModal()" id="settings-btn" title="設定" aria-label="設定"></button>
       </div>
     </div>
 
@@ -72,6 +66,9 @@
     <div id="md-update-banner"></div>
 
     <div id="home-view" class="home-view hidden"></div>
+
+    <!-- 教科ストリークページ（一覧の教科名を押すと開く） -->
+    <div id="subject-view" class="subject-view hidden"></div>
 
     <!-- 表示切替サブコントロール -->
     <div class="controls-area" id="controls-area">
@@ -163,7 +160,22 @@
   <!-- 設定・Gemショップ・バックアップモーダル -->
   <div id="settings-modal" class="modal-overlay hidden" onclick="if (event.target === this) closeSettingsModal()">
     <div class="modal-card">
-      <h2 class="modal-heading"><span id="modal-settings-icon"></span> 設定・ショップ</h2>
+      <h2 class="modal-heading"><span id="modal-settings-icon"></span> 設定</h2>
+
+      <div class="settings-section">
+        <div class="settings-row">
+          <span class="settings-row-label">効果音</span>
+          <button type="button" class="duo-btn small-btn gray btn-with-icon" id="sound-btn" onclick="toggleSound()"></button>
+        </div>
+        <div class="settings-link-list">
+          <button type="button" class="settings-link" onclick="swapModal('settings-modal', openScheduleModal)">
+            <span id="settings-cal-icon"></span><span>コンテストの予定（OMC / ABC）</span><span class="settings-link-chev" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="settings-link" onclick="swapModal('settings-modal', openEditorModal)">
+            <span id="settings-edit-icon"></span><span>目標リスト（goals.md）を編集</span><span class="settings-link-chev" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
 
       <div class="settings-section">
         <div class="settings-title">Gem ショップ</div>
@@ -198,6 +210,12 @@
           <button type="button" class="duo-btn small-btn gray btn-with-icon" id="import-backup-btn" onclick="document.getElementById('import-backup-input').click()"></button>
           <input type="file" id="import-backup-input" accept="application/json,.json" class="hidden-file-input" onchange="importBackupData(event)">
         </div>
+      </div>
+
+      <div class="settings-section danger-zone">
+        <div class="settings-title">記録のリセット</div>
+        <p class="settings-help">ストリーク・自己ベスト・Streak Freeze・Gem・活動ログ・教科ごとの記録・各タスクの進捗とメモをすべて消します。予定や切り替え時刻などの設定は残ります。元に戻せません。</p>
+        <button type="button" class="duo-btn small-btn danger" onclick="resetAllProgress()">すべての記録をリセット</button>
       </div>
 
       <div class="modal-actions">
@@ -277,6 +295,7 @@
   <script src="js/tasks.js"></script>
   <script src="js/render.js"></script>
   <script src="js/home.js"></script>
+  <script src="js/subject.js"></script>
   <script src="js/log-modal.js"></script>
   <script src="js/reward.js"></script>
   <script src="js/celebration.js"></script>
