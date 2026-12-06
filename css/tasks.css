@@ -107,9 +107,27 @@
   user-select: none;
   transition: transform 0.08s, background-color 0.15s, border-color 0.15s;
 }
-.task-card.subtask {
+/* 階層の字下げ：教科の中身を1段、子タスクをさらに1段下げる（左の細い線でつながりを示す） */
+.category-tasks {
   margin-left: 14px;
-  border-left: 4px solid var(--duo-blue);
+  padding-left: 12px;
+  border-left: 2px solid #E5E5E5;
+}
+.task-card.subtask {
+  margin-left: 22px;
+  position: relative;
+}
+.task-card.subtask::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: -10px;
+  bottom: 50%;
+  width: 10px;
+  border-left: 2px solid #D5D5D5;
+  border-bottom: 2px solid #D5D5D5;
+  border-bottom-left-radius: 8px;
+  pointer-events: none;
 }
 .task-card.event-active {
   border-color: var(--duo-red);
