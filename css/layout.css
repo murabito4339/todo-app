@@ -52,7 +52,7 @@ main {
 }
 .today-event-alert-cta {
   font-size: 0.75rem;
-  background: var(--duo-red);
+  background: var(--duo-red-ink);
   color: #FFFFFF;
   padding: 3px 8px;
   border-radius: 999px;
@@ -69,7 +69,7 @@ main {
   background: #E8F8FE;
   border: 2px solid #93E4FF;
   border-bottom: 3px solid var(--duo-blue);
-  color: var(--duo-blue-dark);
+  color: var(--duo-blue-ink);
   border-radius: 12px;
   padding: 8px 12px;
   margin-bottom: 10px;
@@ -104,7 +104,7 @@ main {
 }
 .toggle-chip.active {
   background: #FFF4E5;
-  color: var(--duo-orange-dark);
+  color: var(--duo-orange-ink);
   border-color: var(--duo-orange);
 }
 .hidden { display: none !important; }
@@ -187,14 +187,14 @@ main {
 }
 .nav-badge.done-all {
   background: var(--duo-green);
-  color: #FFFFFF;
+  color: var(--on-bright);
 }
 .nav-tab.has-today-event:not(.active) .nav-badge {
-  background: var(--duo-red);
+  background: var(--duo-red-ink);
   color: #FFFFFF;
 }
 .nav-tab.has-today-event:not(.active) .nav-label {
-  color: var(--duo-red);
+  color: var(--duo-red-ink);
 }
 
 /* アクティブ時のテーマカラー */
@@ -206,24 +206,24 @@ main {
   background: #F1FCE6;
   border-color: var(--duo-green);
   border-bottom-color: var(--duo-green-dark);
-  color: var(--duo-green-dark);
+  color: var(--duo-green-ink);
 }
 
 .nav-tab.active.p-0 {
   background: #F1FCE6;
   border-color: var(--duo-green);
   border-bottom-color: var(--duo-green-dark);
-  color: var(--duo-green-dark);
+  color: var(--duo-green-ink);
 }
-.nav-tab.active.p-0 .nav-badge:not(.done-all) { background: var(--duo-green); color: #FFF; }
+.nav-tab.active.p-0 .nav-badge:not(.done-all) { background: var(--duo-green); color: var(--on-bright); }
 
 .nav-tab.active.p-1 {
   background: #E8F8FE;
   border-color: var(--duo-blue);
   border-bottom-color: var(--duo-blue-dark);
-  color: var(--duo-blue-dark);
+  color: var(--duo-blue-ink);
 }
-.nav-tab.active.p-1 .nav-badge:not(.done-all) { background: var(--duo-blue); color: #FFF; }
+.nav-tab.active.p-1 .nav-badge:not(.done-all) { background: var(--duo-blue); color: var(--on-bright); }
 
 .nav-tab.active.p-2 {
   background: #F6ECFF;
@@ -237,9 +237,9 @@ main {
   background: #FFF4E5;
   border-color: var(--duo-orange);
   border-bottom-color: var(--duo-orange-dark);
-  color: var(--duo-orange-dark);
+  color: var(--duo-orange-ink);
 }
-.nav-tab.active.p-3 .nav-badge:not(.done-all) { background: var(--duo-orange); color: #FFF; }
+.nav-tab.active.p-3 .nav-badge:not(.done-all) { background: var(--duo-orange); color: var(--on-bright); }
 
 .nav-tab.active.p-4 {
   background: #F3F4F6;
@@ -251,15 +251,73 @@ main {
   background: #FFF0F0;
   border-color: var(--duo-red);
   border-bottom-color: #D33131;
-  color: #D33131;
+  color: var(--duo-red-ink);
 }
 .nav-tab.active.p-4 .nav-badge:not(.done-all) { background: #555555; color: #FFF; }
-.nav-tab.active.p-4.has-today-event .nav-badge:not(.done-all) { background: var(--duo-red); color: #FFF; }
+.nav-tab.active.p-4.has-today-event .nav-badge:not(.done-all) { background: var(--duo-red-ink); color: #FFF; }
 
 .nav-tab.active.p-all {
   background: #E8F8FE;
   border-color: var(--duo-blue);
   border-bottom-color: var(--duo-blue-dark);
-  color: var(--duo-blue-dark);
+  color: var(--duo-blue-ink);
 }
-.nav-tab.active.p-all .nav-badge:not(.done-all) { background: var(--duo-blue); color: #FFF; }
+.nav-tab.active.p-all .nav-badge:not(.done-all) { background: var(--duo-blue); color: var(--on-bright); }
+
+/* 完了直後の「元に戻す」バー（ボトムナビのすぐ上に出す） */
+.undo-snackbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, 16px);
+  width: min(560px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  background: #2B2B2B;
+  color: #FFFFFF;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  font-size: 0.88rem;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 40;
+}
+.undo-snackbar.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.snackbar-text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.snackbar-text > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.snackbar-text .svg-icon { color: #8EE04A; }
+.snackbar-action {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #7FD0FF;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.snackbar-action:active { background: rgba(255, 255, 255, 0.1); }
+@media (prefers-reduced-motion: reduce) {
+  .undo-snackbar { transition: none; }
+}

@@ -32,10 +32,10 @@
   font-size: 1.05rem;
   transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.stat-pill.streak { color: var(--duo-orange); }
-.stat-pill.gems { color: var(--duo-blue); }
+.stat-pill.streak { color: var(--duo-orange-ink); }
+.stat-pill.gems { color: var(--duo-blue-ink); }
 .stat-pill.freeze {
-  color: var(--duo-blue-dark);
+  color: var(--duo-blue-ink);
   background: #E8F8FE;
   border: 1.5px solid #B6E8FC;
   border-radius: 999px;
@@ -78,7 +78,7 @@
 .progress-label {
   font-weight: 800;
   font-size: 0.8rem;
-  color: var(--duo-green-dark);
+  color: var(--duo-green-ink);
   white-space: nowrap;
   text-align: right;
 }

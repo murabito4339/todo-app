@@ -2,6 +2,7 @@
 
 async function initApp() {
   loadState();
+  requestPersistentStorage();
   initStaticIcons();
   updateHeaderStats();
   lastRenderedDate = getTodayStr();

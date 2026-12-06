@@ -1,6 +1,7 @@
 /* storage.js : localStorage への保存と読み込み、活動ログ、Streak Freeze の自動消費、バックアップ */
 
-function recordActivity(dateStr, countDelta = 1, notesDelta = 0, markDaily = false) {
+// dailyDone: その日にストリークが続いた（Dailyを1件以上完了）／ perfect: Dailyを全部完了した
+function recordActivity(dateStr, countDelta = 1, notesDelta = 0, markDaily = false, markPerfect = false) {
   if (!dateStr) return;
   if (!state.activityLog || typeof state.activityLog !== 'object') state.activityLog = {};
   const prev = state.activityLog[dateStr] || { count: 0, dailyDone: false, notes: 0 };
@@ -8,8 +9,19 @@ function recordActivity(dateStr, countDelta = 1, notesDelta = 0, markDaily = fal
     count: Math.max(0, (prev.count || 0) + countDelta),
     dailyDone: !!(prev.dailyDone || markDaily),
     notes: Math.max(0, (prev.notes || 0) + notesDelta),
+    ...((prev.perfect || markPerfect) ? { perfect: true } : {}),
     ...(prev.frozen ? { frozen: true } : {})
   };
+}
+
+// 端末の空き容量が減ってもブラウザに進捗データを消されにくくする（対応ブラウザのみ）
+function requestPersistentStorage() {
+  try {
+    if (!navigator.storage || !navigator.storage.persist || !navigator.storage.persisted) return;
+    navigator.storage.persisted().then((already) => {
+      if (!already) navigator.storage.persist().catch(() => {});
+    }).catch(() => {});
+  } catch (e) {}
 }
 
 function backfillActivityLog() {

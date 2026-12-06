@@ -81,7 +81,7 @@
 .reward-title {
   font-size: 1.4rem;
   font-weight: 800;
-  color: var(--duo-orange);
+  color: var(--duo-orange-ink);
   margin: 4px 0;
 }
 .reward-desc {
@@ -103,7 +103,7 @@
   margin-bottom: 18px;
   font-size: 1.7rem;
   font-weight: 800;
-  color: var(--duo-blue-dark);
+  color: var(--duo-blue-ink);
 }
 .reward-counter-pill .svg-icon { width: 28px; height: 28px; }
 

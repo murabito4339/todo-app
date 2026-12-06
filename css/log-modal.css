@@ -50,7 +50,7 @@
 .lt-progress-label {
   font-size: 0.72rem;
   font-weight: 800;
-  color: var(--duo-orange-dark);
+  color: var(--duo-orange-ink);
   white-space: nowrap;
 }
 
@@ -71,7 +71,7 @@
   background: var(--duo-blue);
   border: none;
   border-bottom: 3px solid var(--duo-blue-dark);
-  color: white;
+  color: var(--on-bright);
   font-family: inherit;
   font-size: 0.75rem;
   font-weight: 800;
@@ -95,12 +95,12 @@
 .log-priority-pill {
   font-size: 0.7rem;
   font-weight: 800;
-  color: #FFFFFF;
+  color: var(--on-bright);
   background: var(--duo-orange);
   padding: 2px 8px;
   border-radius: 999px;
 }
-.log-priority-pill.is-cycle { background: #9333EA; }
+.log-priority-pill.is-cycle { background: #9333EA; color: #FFFFFF; }
 .log-cat-label {
   font-size: 0.78rem;
   font-weight: 800;

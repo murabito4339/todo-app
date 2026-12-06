@@ -15,6 +15,14 @@
   --text-main: #3C3C3C;
   --text-sub: #777777;
   --bg: #FFFFFF;
+
+  /* 文字用の濃い色（WCAG AA 4.5:1 以上を満たす）。明るいブランド色は面・枠・アイコンに使い、文字にはこちらを使う */
+  --on-bright: #1F1F1F;        /* 明るい色の面に載せる文字（緑 7.9:1 / 青 6.7:1 / 橙 7.6:1） */
+  --duo-green-ink: #2E7D00;    /* 白背景で 5.2:1 */
+  --duo-blue-ink: #0A6FA8;     /* 白背景で 5.5:1 */
+  --duo-orange-ink: #A85400;   /* 白背景で 5.3:1 */
+  --duo-orange-large: #D96A00; /* 大きな文字専用（3:1 以上）：ストリーク画面の数字など */
+  --duo-red-ink: #C62828;      /* 白背景で 5.6:1。白文字を載せる赤い面にも使う */
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -29,6 +37,12 @@ body {
   background-color: var(--bg);
   color: var(--text-main);
   padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+}
+
+/* キーボード・外部入力時のフォーカス表示 */
+:focus-visible {
+  outline: 3px solid var(--duo-blue-ink);
+  outline-offset: 2px;
 }
 
 /* パーティクルCanvas（画面最前面・タップ透過） */

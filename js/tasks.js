@@ -71,8 +71,10 @@ function getStatusNoteHtml(task) {
 
 function onToggleTask(task, isTodayEvent, cardEl) {
   const todayStr = getTodayStr();
+  const prevRecord = state.tasks[task.id] ? { ...state.tasks[task.id] } : null;
   const record = state.tasks[task.id] || {};
   const wasDone = isTaskDoneNow(task);
+  const doneTodayBefore = record.lastDoneDate === todayStr;
 
   if (task.mdChecked) {
     record.mdUnchecked = wasDone;
@@ -86,7 +88,12 @@ function onToggleTask(task, isTodayEvent, cardEl) {
   }
 
   state.tasks[task.id] = record;
-  if (!wasDone) recordActivity(todayStr, 1, 0, false);
+  if (!wasDone) {
+    recordActivity(todayStr, 1, 0, false);
+  } else if (doneTodayBefore && task.priority !== 3) {
+    // 今日つけたチェックを外したときは、活動ログの回数も戻す
+    recordActivity(todayStr, -1, 0, false);
+  }
   saveState();
 
   if (!wasDone) {
@@ -96,6 +103,9 @@ function onToggleTask(task, isTodayEvent, cardEl) {
       const rect = checkEl.getBoundingClientRect();
       spawnBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 10, false);
     }
+    showUndoSnackbar(task, prevRecord);
+  } else {
+    hideUndoSnackbar();
   }
   render();
 
@@ -118,30 +128,76 @@ function onToggleTask(task, isTodayEvent, cardEl) {
     return;
   }
   if (!wasDone && task.priority === 0) {
+    // ストリークは「Dailyを1件以上完了」で続く（Duolingoの継続条件の緩和にならう）
+    let streakStep = null;
+    if (state.lastStreakDate !== todayStr) {
+      const from = state.streak;
+      state.streak += 1;
+      state.lastStreakDate = todayStr;
+      state.bestStreak = Math.max(state.bestStreak || 0, state.streak);
+      displayStreakOverride = from;
+      streakStep = { type: 'streak', from, to: state.streak };
+      recordActivity(todayStr, 0, 0, true);
+    }
+
+    // Dailyを全部終えた日は「パーフェクト」として Gold宝箱で祝う
     const { tasks } = parseGoalsMd(currentMdText);
     const dailies = tasks.filter(t => t.priority === 0);
     const allDailyDone = dailies.length > 0 && dailies.every(t => isTaskDoneNow(t));
-
-    if (allDailyDone && state.dailyRewardDate !== todayStr) {
+    const isPerfect = allDailyDone && state.dailyRewardDate !== todayStr;
+    if (isPerfect) {
       state.dailyRewardDate = todayStr;
-      let streakStep = null;
-      if (state.lastStreakDate !== todayStr) {
-        const from = state.streak;
-        state.streak += 1;
-        state.lastStreakDate = todayStr;
-        state.bestStreak = Math.max(state.bestStreak || 0, state.streak);
-        displayStreakOverride = from;
-        streakStep = { type: 'streak', from, to: state.streak };
-      }
-      recordActivity(todayStr, 0, 0, true);
+      recordActivity(todayStr, 0, 0, true, true);
+    }
+
+    if (streakStep || isPerfect) {
       saveState();
       updateHeaderStats();
-      giveReward('Daily コンプリート！', '今日のDailyタスクを全部やり切りました！', 50, 'gold');
-      if (streakStep) {
-        queueCelebration(streakStep);
-        const bonus = getMilestoneBonus(streakStep.to);
-        if (bonus > 0) queueCelebration({ type: 'milestone', days: streakStep.to, gems: bonus });
-      }
+    }
+    if (isPerfect) {
+      giveReward('Daily パーフェクト！', '今日のDailyタスクを全部やり切りました！', 50, 'gold');
+    }
+    if (streakStep) {
+      queueCelebration(streakStep);
+      const bonus = getMilestoneBonus(streakStep.to);
+      if (bonus > 0) queueCelebration({ type: 'milestone', days: streakStep.to, gems: bonus });
     }
   }
+}
+
+// 完了直後に「元に戻す」バーを出す（スクロール中の誤タップ対策。確認ダイアログは出さない）
+let undoSnackbarTimer = null;
+let undoContext = null;
+
+function showUndoSnackbar(task, prevRecord) {
+  const el = document.getElementById('undo-snackbar');
+  if (!el) return;
+  undoContext = { taskId: task.id, prevRecord, date: getTodayStr() };
+  el.innerHTML = `
+    <span class="snackbar-text">${getIcon('checkCircle', 'sm')}<span>完了にしました：${escapeHtml(task.text)}</span></span>
+    <button type="button" class="snackbar-action" onclick="undoLastToggle()">元に戻す</button>
+  `;
+  el.classList.add('show');
+  clearTimeout(undoSnackbarTimer);
+  undoSnackbarTimer = setTimeout(hideUndoSnackbar, 6000);
+}
+
+function hideUndoSnackbar() {
+  clearTimeout(undoSnackbarTimer);
+  undoSnackbarTimer = null;
+  undoContext = null;
+  const el = document.getElementById('undo-snackbar');
+  if (el) el.classList.remove('show');
+}
+
+function undoLastToggle() {
+  if (!undoContext) return;
+  const { taskId, prevRecord, date } = undoContext;
+  if (prevRecord) state.tasks[taskId] = prevRecord;
+  else delete state.tasks[taskId];
+  // 宝箱やストリークはすでに受け取った扱いのまま、活動ログの回数だけ戻す
+  if (date === getTodayStr()) recordActivity(date, -1, 0, false);
+  saveState();
+  hideUndoSnackbar();
+  render();
 }
