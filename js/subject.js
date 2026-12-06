@@ -4,7 +4,7 @@
    データは state.doneLog（{ 日付: { タスクID: 回数 } }）。タスクIDは「教科::タスク名」なので、先頭の教科名で集計する。 */
 
 const SUBJECT_HEATMAP_WEEKS = 53;
-const PRIORITY_LABELS = { 0: 'Daily', 1: '隔日', 2: '隔週', 3: '中長期', 4: 'イベント' };
+const PRIORITY_LABELS = { 0: 'Daily', 2: '週1', 3: '中長期', 4: 'イベント' };
 let selectedSubjectDate = '';
 
 function subjectOfTaskId(id) {
@@ -125,7 +125,7 @@ function renderSubjectPage(subject, tasks) {
   }
 
   // ---- 優先度別の内訳 ----
-  const byPriority = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+  const byPriority = { 0: 0, 2: 0, 3: 0, 4: 0 };
   const perTask = {};
   Object.values(detail).forEach(list => list.forEach(({ id, n }) => {
     perTask[id] = (perTask[id] || 0) + n;
@@ -133,7 +133,7 @@ function renderSubjectPage(subject, tasks) {
     if (t) byPriority[t.priority] += n;
   }));
   const maxP = Math.max(1, ...Object.values(byPriority));
-  const priorityRows = [0, 1, 2, 3, 4]
+  const priorityRows = [0, 2, 3, 4]
     .filter(p => subjectTasks.some(t => t.priority === p) || byPriority[p] > 0)
     .map(p => `
       <div class="subj-bar-row">

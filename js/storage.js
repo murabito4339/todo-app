@@ -119,9 +119,10 @@ function migrateUiState() {
     state.uiVersion = 3;
     changed = true;
   }
-  // 下のタブは ホーム / Daily / 隔日 / 隔週 / 中長期 の5つ（イベントはホームに統合、すべては廃止）
-  if (!['home', '0', '1', '2', '3'].includes(String(state.activeFilter))) {
-    state.activeFilter = String(state.activeFilter) === '4' ? 'home' : '0';
+  // 下のタブは ホーム / Daily / 週1 / 中長期 の4つ（イベントはホーム、隔日は週1にまとめた）
+  if (!['home', '0', '2', '3'].includes(String(state.activeFilter))) {
+    const f = String(state.activeFilter);
+    state.activeFilter = f === '4' ? 'home' : (f === '1' ? '2' : '0');
     changed = true;
   }
   if (!state.expanded || typeof state.expanded !== 'object') { state.expanded = {}; changed = true; }
@@ -141,7 +142,7 @@ function recordDone(taskId, dateStr, delta = 1) {
   else delete state.doneLog[dateStr];
 }
 
-// 既存の記録（隔週・中長期のログ、各タスクの最終完了日）から一度だけ補完する
+// 既存の記録（週1・中長期のログ、各タスクの最終完了日）から一度だけ補完する
 function backfillDoneLog() {
   if (state.doneLogBackfilled) return false;
   Object.entries(state.tasks || {}).forEach(([id, rec]) => {

@@ -19,8 +19,7 @@ function isTaskDoneNow(task) {
   const diff = diffDays(record.lastDoneDate, todayStr);
 
   if (task.priority === 0 || task.priority === 4) return record.lastDoneDate === todayStr;
-  if (task.priority === 1) return diff < 2;
-  if (task.priority === 2) return diff < 14;
+  if (task.priority === 2) return diff < WEEKLY_CYCLE_DAYS;
   if (task.priority === 3) return !!record.donePermanent;
   return false;
 }
@@ -35,16 +34,12 @@ function getStatusNoteHtml(task) {
   if (task.mdChecked && !record.mdUnchecked) {
     return `${getIcon('checkBadge', 'sm')} <span>goals.mdで完了済み</span>`;
   }
-  if (task.priority === 1 && record.lastDoneDate) {
-    const d = diffDays(record.lastDoneDate, todayStr);
-    if (d === 1) return `${getIcon('rest', 'sm')} <span>今日はお休み</span>`;
-  }
   if (task.priority === 2 && record.lastDoneDate) {
-    // 隔週：再開の目安（14日）まで3日を切ったら / 過ぎたら
+    // 週1：再開の目安（7日）まで2日を切ったら / 過ぎたら
     const d = diffDays(record.lastDoneDate, todayStr);
-    const left = 14 - d;
-    if (left <= 0) return `${getIcon('clock', 'sm')} <span>前回から${d}日（再開の目安を過ぎています）</span>`;
-    if (left <= STATUS_SOON_DAYS) return `${getIcon('clock', 'sm')} <span>あと${left}日で再開の目安</span>`;
+    const left = WEEKLY_CYCLE_DAYS - d;
+    if (left <= 0) return `${getIcon('clock', 'sm')} <span>前回から${d}日（今週まだ）</span>`;
+    if (left <= 2) return `${getIcon('clock', 'sm')} <span>あと${left}日で再開の目安</span>`;
   }
   if (task.priority === 3 && record.lastDoneDate && !record.donePermanent) {
     // 中長期：2週間以上記録がないときだけ
@@ -140,7 +135,7 @@ function onToggleTask(task, isTodayEvent, cardEl) {
       recordActivity(todayStr, 0, 0, true);
     }
 
-    // Dailyを全部終えた日は「パーフェクト」として Gold宝箱で祝う
+    // Dailyを全部終えた日は「パーフェクト」：全画面のお祝い → Gold宝箱
     const { tasks } = parseGoalsMd(currentMdText);
     const dailies = tasks.filter(t => t.priority === 0 && !t.isGroup);
     const allDailyDone = dailies.length > 0 && dailies.every(t => isTaskDoneNow(t));
@@ -150,18 +145,60 @@ function onToggleTask(task, isTodayEvent, cardEl) {
       recordActivity(todayStr, 0, 0, true, true);
     }
 
-    if (streakStep || isPerfect) {
+    // 教科のDailyを全部終えたら、その教科のボーナスGem（1日1回）
+    const subjectDailies = dailies.filter(t => t.category === task.category);
+    const subjectDone = subjectDailies.length > 0 && subjectDailies.every(t => isTaskDoneNow(t));
+    if (!state.subjectDailyRewards || typeof state.subjectDailyRewards !== 'object') state.subjectDailyRewards = {};
+    const isSubjectBonus = subjectDone && state.subjectDailyRewards[task.category] !== todayStr;
+    if (isSubjectBonus) state.subjectDailyRewards[task.category] = todayStr;
+
+    if (streakStep || isPerfect || isSubjectBonus) {
       saveState();
       updateHeaderStats();
     }
-    if (isPerfect) {
-      giveReward('Daily パーフェクト！', '今日のDailyタスクを全部やり切りました！', 50, 'gold');
-    }
+    if (isSubjectBonus) giveSubjectDailyBonus(task.category, cardEl);
     if (streakStep) {
       queueCelebration(streakStep);
       const bonus = getMilestoneBonus(streakStep.to);
       if (bonus > 0) queueCelebration({ type: 'milestone', days: streakStep.to, gems: bonus });
     }
+    if (isPerfect) {
+      const subjects = [...new Set(dailies.map(t => t.category))];
+      queueCelebration({ type: 'perfect', count: dailies.length, subjects });
+      giveReward('Daily パーフェクト！', '今日のDailyタスクを全部やり切りました！', 50, 'gold');
+    }
+  }
+}
+
+// 教科のDailyコンプリート：画面上部に小さく知らせ、Gemをヘッダーへ飛ばす
+function giveSubjectDailyBonus(category, cardEl) {
+  const amount = SUBJECT_DAILY_GEMS;
+  const before = state.gems;
+  state.gems += amount;
+  saveState();
+
+  const toast = document.getElementById('subject-toast');
+  if (toast) {
+    const icon = CATEGORY_ICON_MAP[category] || 'folder';
+    toast.innerHTML = `${getIcon(icon, 'md')}<span class="subject-toast-text"><b>${escapeHtml(category)}</b> のDailyコンプリート！</span>`
+      + `<span class="subject-toast-gem">${getIcon('gem', 'sm')}+${amount}</span>`;
+    toast.classList.remove('show');
+    void toast.offsetWidth;
+    toast.classList.add('show');
+    clearTimeout(giveSubjectDailyBonus.timer);
+    giveSubjectDailyBonus.timer = setTimeout(() => toast.classList.remove('show'), 2600);
+  }
+  playSound('chime');
+  haptic([20, 40, 20]);
+
+  // カードの位置からヘッダーのGemへ飛ばす（モーダルが開いていればそのまま数字だけ更新）
+  const from = (cardEl && cardEl.isConnected ? cardEl : document.getElementById('subject-toast'));
+  const rect = from ? from.getBoundingClientRect() : null;
+  if (rect && rect.width > 0 && !currentCelebration) {
+    spawnBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 14, true);
+    flyGemsToHeader(rect, before, amount, () => updateHeaderStats());
+  } else {
+    updateHeaderStats();
   }
 }
 

@@ -152,6 +152,38 @@ function showCelebrateScreen(step) {
     }, 350);
     celebrationLater(() => btn.classList.remove('btn-wait'), 1100);
 
+  } else if (step.type === 'perfect') {
+    // Dailyパーフェクト：トロフィー → 教科のチェックが順に点灯 → 紙吹雪
+    modal.classList.add('theme-perfect');
+    const chips = (step.subjects || []).map((name, i) => `
+      <span class="perfect-chip" style="animation-delay:${0.55 + i * 0.12}s">
+        ${getIcon(CATEGORY_ICON_MAP[name] || 'folder', 'sm')}<span>${escapeHtml(name)}</span>${getIcon('check', 'xs')}
+      </span>`).join('');
+    body.innerHTML = `
+      <div class="sunburst-bg cel-sunburst"></div>
+      <div class="cel-trophy" id="cel-trophy">${getIcon('trophy', 'xl')}</div>
+      <h2 class="cel-title perfect">Daily パーフェクト！</h2>
+      <div class="perfect-count"><b>${step.count}</b> / ${step.count} 完了</div>
+      <div class="perfect-chips">${chips}</div>
+      <p class="cel-msg">今日のDailyを全部やり切りました。<br>この積み重ねが一番の力になります。</p>
+      <div class="cel-mascot cel-mascot-small">${getMascotSvg('cheer')}</div>`;
+    btn.textContent = 'やった！';
+    btn.classList.replace('orange', 'green');
+    openModalEl('celebrate-modal');
+    celebrationLater(() => {
+      playSound('fanfare');
+      haptic([30, 40, 30, 40, 80]);
+      const r = document.getElementById('cel-trophy').getBoundingClientRect();
+      spawnBurst(r.left + r.width / 2, r.top + r.height / 2, 36, false);
+    }, 300);
+    // 画面上部のあちこちから紙吹雪
+    [700, 1000, 1300].forEach((ms, i) => celebrationLater(() => {
+      const w = window.innerWidth;
+      spawnBurst(w * (0.2 + 0.3 * i), window.innerHeight * 0.22, 30, false);
+      playSound('tick', i);
+    }, ms));
+    celebrationLater(() => btn.classList.remove('btn-wait'), 1500);
+
   } else if (step.type === 'freezeUsed') {
     modal.classList.add('theme-ice');
     const daysText = step.used > 1 ? `${step.used}日分のお休み` : '昨日のお休み';

@@ -39,7 +39,7 @@
 | 9 | `render.js` | タスク一覧・ボトムナビ・バナーの描画（`render`）と表示切替。 |
 | 10 | `home.js` | ホーム画面（Contributionsグラフ・継続サポート）。 |
 | 10b | `subject.js` | 教科ストリークページ（`openSubjectPage` / `closeSubjectPage` / `renderSubjectPage`、`getSubjectStreakInfo`）。 |
-| 11 | `log-modal.js` | 隔週・中長期タスクの学習ログモーダル。 |
+| 11 | `log-modal.js` | 週1・中長期タスクの学習ログモーダル。 |
 | 12 | `reward.js` | 宝箱モーダル（`giveReward`, `showRewardStep`, `claimReward`）とヘッダーへのGem飛行（`flyGemsToHeader`）。 |
 | 13 | `celebration.js` | 演出キュー（`queueCelebration`）と全画面セレブレーション（`showCelebrateScreen`, `advanceCelebration`）。 |
 | 14 | `header.js` | ヘッダーの数値更新（`updateHeaderStats`）、静的アイコンの初期化。 |
@@ -57,7 +57,7 @@
 | `modals.css` | モーダル共通・予定 / MD編集 / 設定・ショップ。 |
 | `reward.css` | 宝箱モーダルとGem受け取り演出。 |
 | `home.css` | ホーム画面とContributionsグラフ。 |
-| `log-modal.css` | 隔週・中長期カードと学習ログモーダル。 |
+| `log-modal.css` | 週1・中長期カードと学習ログモーダル。 |
 | `celebration.css` | 全画面セレブレーション（ストリーク / 節目 / Streak Freeze）。 |
 
 ### ファイルを追加・分割するときのルール
@@ -101,7 +101,7 @@
 - タスクIDは親タスクが `${category}::${body}`、子タスクが `${category}::${parentBody}::${body}` で生成されるため、並び順を変えても進捗履歴は維持される（文言を変えると別タスク扱いになる）。
 
 ### 3階層UI構造
-- **ボトムナビ**: `ホーム` / `0` Daily / `1` 隔日 / `2` 隔週 / `3` 中長期 の5つ（`state.activeFilter`）。「イベント」「すべて」タブは廃止。
+- **ボトムナビ**: `ホーム` / `0` Daily / `2` 週1 / `3` 中長期 の4つ（`state.activeFilter`）。「イベント」「すべて」「隔日」タブは廃止（旧 `1` は `2` に移行）。
   - 優先度4（定期イベント）は**ホーム画面の「イベント」欄**（`renderHomeEvents`、`js/home.js`）に出す。開催日はそこでチェックでき、ホームのタブに赤いバッジが付く。他のタブを見ているときは「本日開催」バナーからホームへ移動する。
   - 旧データの `activeFilter` が `'4'` ならホーム、`'all'` などならDailyに移行する（`migrateUiState`）。
 - **第1階層**: 優先度ごとに1画面。セクション見出しは出さない。
@@ -114,9 +114,8 @@
 ## 5. 重要度（0〜4）ロジックと日時判定
 | 番号 | 種別 | 完了・リセット判定 | ご褒美・備考 |
 | :---: | :--- | :--- | :--- |
-| `0` | **Daily** | 当日完了で完了。日付が変わると自動リセット。 | **1件以上完了**で🔥ストリーク+1（1日1回）。全Daily完了は「パーフェクト」で **Gold宝箱 (+50 💎)**。 |
-| `1` | **隔日** | `diffDays(lastDoneDate, today) < 2` で完了/お休み扱い。中1日空くとリセット。 | 昨日完了時は「今日お休み」表示。 |
-| `2` | **隔週** | `diffDays(lastDoneDate, today) < 14` で完了扱い。14日経過でリセット。 | 残り日数を表示。 |
+| `0` | **Daily** | 当日完了で完了。日付が変わると自動リセット。 | **1件以上完了**で🔥ストリーク+1（1日1回）。全Daily完了は「パーフェクト」の全画面演出（`perfect`）→ **Gold宝箱 (+50 💎)**。教科のDailyを全部終えると `giveSubjectDailyBonus` で **+10 💎**（`state.subjectDailyRewards[教科] = 日付` で1日1回）。 |
+| `2` | **週1** | `diffDays(lastDoneDate, today) < WEEKLY_CYCLE_DAYS`（7）で完了扱い。7日経過でリセット。旧 `1`（隔日）はパース時に `2` へ読み替える。 | 残り2日から表示。 |
 | `3` | **中長期** | 自動リセットなし（`donePermanent` で完了）。 | 「+1 進捗」ボタンで進捗回数を加算し **Sapphire宝箱 (+15 💎)**。完全達成で **(+60 💎)**。 |
 | `4` | **周期イベント** | 当日のみ完了。翌日リセット。 | `OMC`: `state.omcDate` 一致日で当日昇格。<br>`ABC`: `state.abcDate` 一致日（未設定時は毎週土曜）で当日昇格。<br>当日チェックで **Ruby宝箱 (+40 💎)**。 |
 
@@ -166,6 +165,7 @@
 | :--- | :--- | :--- |
 | `reward` | 宝箱モーダル | Daily全完了（パーフェクト）・中長期達成・イベント参加など |
 | `streak` | ストリーク画面（炎の点火 → 数字ロール → 今週カレンダーの今日が埋まる） | その日最初のDaily完了でストリーク+1 |
+| `perfect` | Dailyパーフェクト（トロフィー → 教科のチェックが順に点灯 → 紙吹雪） | Daily全完了。この後にGold宝箱 |
 | `milestone` | 節目画面（マスコット＋バッジ＋ボーナスGem） | ストリークが `STREAK_MILESTONES` の日数に到達 |
 | `freezeUsed` | 氷の盾が割れる → 休んだ日が氷マスに → 残数が減る | 起動時・日付変更時に `pendingFreezeNotice` があれば |
 | `freezeBought` | 盾が回転して装備される | ショップで購入 |
@@ -187,7 +187,7 @@
 
 ### 7-4. カードのステータス表示
 - `getStatusNoteHtml`（`js/tasks.js`）は、普段は何も出さず、期限が近いとき・過ぎたときだけ表示する（`STATUS_SOON_DAYS` = 3）。
-  - 隔日: 前日に完了した日だけ「今日はお休み」。隔週: 再開の目安（14日）まで3日以内、または過ぎたとき。中長期: 最後の記録から14日以上。定期イベント: 開催の3日前から。
+  - 週1: 再開の目安（7日）まで2日以内、または過ぎたとき。中長期: 最後の記録から14日以上。定期イベント: 開催の3日前から。
 
 ### 7-5. 教科ストリーク
 - `state.doneLog` に「日付 → タスクID → 回数」を保存する（`recordDone`、`js/storage.js`）。タスクの完了（`onToggleTask`）・学習ログの記録（`saveLogEntry`）で+1、今日の完了を外したとき・元に戻したときに-1。

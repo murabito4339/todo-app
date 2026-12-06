@@ -1,7 +1,7 @@
-/* log-modal.js : 隔週・中長期タスクの学習ログモーダル */
+/* log-modal.js : 週1・中長期タスクの学習ログモーダル */
 
 /* ==============================
-   隔週・中長期 学習ログモーダル
+   週1・中長期 学習ログモーダル
    ============================== */
 function openLogModal(taskId) {
   const { tasks } = parseGoalsMd(currentMdText);
@@ -11,7 +11,7 @@ function openLogModal(taskId) {
 
   const record = state.tasks[task.id] || {};
   const pill = document.getElementById('log-priority-pill');
-  pill.textContent = task.priority === 2 ? '隔週リズム' : '中長期目標';
+  pill.textContent = task.priority === 2 ? '週1リズム' : '中長期目標';
   pill.className = 'log-priority-pill' + (task.priority === 2 ? ' is-cycle' : '');
   document.getElementById('log-cat-label').textContent = task.category;
   document.getElementById('log-task-title').textContent = task.text;
@@ -112,7 +112,7 @@ function saveLogEntry() {
 
   if (shouldReward) {
     const gems = task.priority === 2 ? 20 : 15;
-    const title = task.priority === 2 ? '隔週リズムを記録！' : '中長期目標が進捗！';
+    const title = task.priority === 2 ? '今週の分を記録！' : '中長期目標が進捗！';
     giveReward(title, `「${task.text}」を記録しました（累計 ${record.steps} 回）！`, gems, 'sapphire');
   } else {
     playSound('check');

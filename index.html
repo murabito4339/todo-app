@@ -84,6 +84,8 @@
   <!-- 優先度順 ボトムナビゲーションバー -->
   <!-- 完了直後の「元に戻す」バー -->
   <div id="undo-snackbar" class="undo-snackbar" role="status" aria-live="polite"></div>
+  <!-- 教科のDailyコンプリート -->
+  <div id="subject-toast" class="subject-toast" role="status" aria-live="polite"></div>
 
   <nav class="bottom-nav" aria-label="優先度ナビゲーション">
     <div class="bottom-nav-inner" id="priority-nav"></div>
@@ -224,7 +226,7 @@
     </div>
   </div>
 
-  <!-- 隔週・中長期 学習ログモーダル -->
+  <!-- 週1・中長期 学習ログモーダル -->
   <div id="log-modal" class="modal-overlay hidden" onclick="if (event.target === this) closeLogModal()">
     <div class="modal-card">
       <div class="log-modal-top">

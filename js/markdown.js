@@ -104,6 +104,9 @@ function parseGoalsMd(mdText) {
         }
       }
 
+      // 旧「隔日」（1）は「週1」（2）にまとめた
+      if (priority === 1) priority = 2;
+
       if (!isSubtask) {
         lastParentPriority = priority;
         lastParentBody = body;

@@ -145,7 +145,7 @@ function renderHomeView(tasks) {
 
     <section class="home-card">
       <div class="home-card-header">
-        <div class="home-card-title">${getIcon('sparkles', 'md')}<span>そろそろ触れたい隔週・中長期</span></div>
+        <div class="home-card-title">${getIcon('sparkles', 'md')}<span>そろそろ触れたい週1・中長期</span></div>
         <span class="home-card-sub">経過日数順</span>
       </div>
       <div class="pickup-list" id="home-pickup-list"></div>
@@ -169,7 +169,7 @@ function renderHomeView(tasks) {
   const scrollBox = document.getElementById('contrib-scroll');
   if (scrollBox) scrollBox.scrollLeft = scrollBox.scrollWidth;
 
-  // ピックアップ描画（隔週・中長期の未着手/ご無沙汰上位4件）
+  // ピックアップ描画（週1・中長期の未着手/ご無沙汰上位4件）
   const pickupEl = document.getElementById('home-pickup-list');
   const candidates = tasks
     .filter(t => (t.priority === 2 || t.priority === 3) && !t.isGroup && !isTaskDoneNow(t))
@@ -182,13 +182,13 @@ function renderHomeView(tasks) {
     .slice(0, 4);
 
   if (candidates.length === 0) {
-    pickupEl.innerHTML = `<div class="home-card-sub">今すぐ再開が必要な隔週・中長期目標はありません！</div>`;
+    pickupEl.innerHTML = `<div class="home-card-sub">今すぐ再開が必要な週1・中長期目標はありません！</div>`;
   } else {
     candidates.forEach(({ task, days }) => {
       const row = document.createElement('div');
       row.className = 'pickup-item';
       const daysText = days >= 999 ? '未着手' : (days === 0 ? '今日更新' : `${days}日経過`);
-      const pLabel = task.priority === 2 ? '隔週' : '中長期';
+      const pLabel = task.priority === 2 ? '週1' : '中長期';
       row.innerHTML = `
         <div class="pickup-info">
           <div class="pickup-meta"><span>${escapeHtml(task.category)}</span><span>•</span><span>${pLabel}</span><span>•</span><span>${daysText}</span></div>
@@ -223,7 +223,7 @@ function renderHomeView(tasks) {
   });
   const topMemos = allMemos.slice(0, 5);
   if (topMemos.length === 0) {
-    memoFeedEl.innerHTML = `<div class="home-card-sub">隔週・中長期タスクの「記録」から一言メモを残すと、ここに振り返りが並びます。</div>`;
+    memoFeedEl.innerHTML = `<div class="home-card-sub">週1・中長期タスクの「記録」から一言メモを残すと、ここに振り返りが並びます。</div>`;
   } else {
     topMemos.forEach(({ task, log }) => {
       const rec = state.tasks[task.id] || {};
