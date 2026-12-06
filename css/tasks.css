@@ -23,10 +23,10 @@
   gap: 7px;
 }
 .arrow-icon {
+  display: inline-flex;
   font-size: 0.68rem;
   color: var(--text-sub);
   transition: transform 0.2s;
-  display: inline-block;
 }
 .priority-section.collapsed .arrow-icon { transform: rotate(-90deg); }
 .priority-section.collapsed .section-body { display: none; }
@@ -76,14 +76,16 @@
   gap: 6px;
 }
 .cat-arrow {
-  font-size: 0.62rem;
+  display: inline-flex;
   color: var(--duo-gray-dark);
   transition: transform 0.2s;
-  display: inline-block;
 }
 .category-group.collapsed .cat-arrow { transform: rotate(-90deg); }
 
 .cat-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 0.74rem;
   font-weight: 800;
   padding: 2px 8px;

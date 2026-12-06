@@ -39,7 +39,7 @@ function renderNavigationBar(groups) {
 
     const isDoneAll = tab.total > 0 && tab.count === 0;
     const badgeHtml = isDoneAll
-      ? `<span class="nav-badge done-all">✓</span>`
+      ? `<span class="nav-badge done-all">${getIcon('check', 'xs')}</span>`
       : (tab.total > 0 ? `<span class="nav-badge">${tab.count}</span>` : '');
 
     btn.innerHTML = `
@@ -184,7 +184,7 @@ function render() {
       secHeader.className = 'section-header';
       secHeader.innerHTML = `
         <div class="section-title">
-          <span class="arrow-icon">▼</span>
+          <span class="arrow-icon">${getIcon('chevronDown', 'xs')}</span>
           ${getIcon(sec.icon, 'md')}
           <span>${sec.title}</span>
           <span class="section-badge">${sec.badge}</span>
@@ -233,8 +233,8 @@ function render() {
           <span>${escapeHtml(catName)}</span>
         </div>
         <div class="category-right">
-          <span class="cat-progress">${isCatAllDone ? '✓ 完了' : `${doneCatCount} / ${allCatTasks.length}`}</span>
-          <span class="cat-arrow">▼</span>
+          <span class="cat-progress">${isCatAllDone ? `${getIcon('check', 'xs')}<span>完了</span>` : `${doneCatCount} / ${allCatTasks.length}`}</span>
+          <span class="cat-arrow">${getIcon('chevronDown', 'xs')}</span>
         </div>
       `;
       catHeader.onclick = () => {
@@ -302,7 +302,7 @@ function render() {
             + (done ? ' done' : '');
 
           mainHit.innerHTML = `
-            <span class="lt-badge" aria-hidden="true">${done ? '✓' : getIcon('mountain', 'sm')}</span>
+            <span class="lt-badge" aria-hidden="true">${done ? getIcon('check', 'sm') : getIcon('mountain', 'sm')}</span>
             <div class="task-body">
               <div class="task-title">${escapeHtml(task.text)}</div>
               ${target > 0 ? `
@@ -340,7 +340,7 @@ function render() {
             ? `<span class="event-tag">${getIcon('bolt', 'sm')} 本日開催日！</span>` : '';
 
           mainHit.innerHTML = `
-            <span class="check-btn" aria-hidden="true">${done ? '✓' : ''}</span>
+            <span class="check-btn" aria-hidden="true">${done ? getIcon('check', 'sm') : ''}</span>
             <div class="task-body">
               <div class="task-title">${escapeHtml(task.text)}</div>
               ${(noteHtml || eventBadge) ? `<div class="task-meta">${eventBadge}${noteHtml ? `<span class="status-tag">${noteHtml}</span>` : ''}</div>` : ''}
