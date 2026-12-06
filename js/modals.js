@@ -4,14 +4,25 @@ function hasOpenModal() {
   return MODAL_IDS.some(id => !document.getElementById(id).classList.contains('hidden'));
 }
 
+let suppressNextModalPush = false;
+
 function openModalEl(id) {
   const el = document.getElementById(id);
   if (!el.classList.contains('hidden')) return;
   const anyAlreadyOpen = hasOpenModal();
   el.classList.remove('hidden');
-  if (!anyAlreadyOpen) {
+  if (!anyAlreadyOpen && !suppressNextModalPush) {
     history.pushState({ sqModal: true }, '');
   }
+  suppressNextModalPush = false;
+}
+
+// 設定画面から別のモーダルへ切り替える（戻る操作の履歴は1つのまま使い回す）
+function swapModal(fromId, toId, openFn) {
+  document.getElementById(fromId).classList.add('hidden');
+  suppressNextModalPush = true;
+  if (typeof openFn === 'function') openFn();
+  else openModalEl(toId);
 }
 
 function closeModalEl(id, fromPopstate = false) {
@@ -78,6 +89,8 @@ function renderSettingsModal() {
   buyBtn.disabled = state.gems < FREEZE_COST;
   buyBtn.style.opacity = state.gems < FREEZE_COST ? '0.5' : '1';
   document.getElementById('reset-hour-select').value = String(state.dayResetHour ?? 4);
+  updateHeaderStats();
+  applyTheme();
 }
 function buyStreakFreeze() {
   if (state.gems < FREEZE_COST) {
