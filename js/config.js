@@ -3,6 +3,8 @@
 const STATE_KEY = 'study_quest_state_v1';
 const MD_CACHE_KEY = 'study_quest_md_v1';
 const FREEZE_COST = 50;
+const WEEKLY_CYCLE_DAYS = 7;   // 「週1」タスク（優先度2）の周期。旧「隔日」（優先度1）もここにまとめた
+const SUBJECT_DAILY_GEMS = 10; // 教科のDailyを全部終えたときのボーナス（1日1回）
 const MODAL_IDS = ['reward-modal', 'celebrate-modal', 'schedule-modal', 'editor-modal', 'settings-modal', 'log-modal'];
 
 let state = {

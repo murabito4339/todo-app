@@ -19,8 +19,7 @@ function renderNavigationBar(groups) {
       count: countRemaining(groups.event)
     },
     { key: '0', icon: 'flame', label: 'Daily', theme: 'p-0', total: countAll(groups[0]), count: countRemaining(groups[0]) },
-    { key: '1', icon: 'repeat', label: '隔日', theme: 'p-1', total: countAll(groups[1]), count: countRemaining(groups[1]) },
-    { key: '2', icon: 'week', label: '隔週', theme: 'p-2', total: countAll(groups[2]), count: countRemaining(groups[2]) },
+    { key: '2', icon: 'week', label: '週1', theme: 'p-2', total: countAll(groups[2]), count: countRemaining(groups[2]) },
     { key: '3', icon: 'mountain', label: '中長期', theme: 'p-3', total: countAll(groups[3]), count: countRemaining(groups[3]) }
   ];
 
@@ -144,8 +143,7 @@ function render() {
   const sectionDefs = [
     { key: 'event', icon: 'bolt', title: '本日開催！特別ミッション', badge: 'TODAY', cls: 'p-event' },
     { key: 0, icon: 'flame', title: 'Daily タスク', badge: '優先度 0', cls: 'p-0' },
-    { key: 1, icon: 'repeat', title: '隔日タスク', badge: '優先度 1', cls: 'p-1' },
-    { key: 2, icon: 'week', title: '隔週タスク', badge: '優先度 2', cls: 'p-2' },
+    { key: 2, icon: 'week', title: '週1タスク', badge: '優先度 2', cls: 'p-2' },
     { key: 3, icon: 'mountain', title: '中長期目標', badge: '優先度 3', cls: 'p-3' },
     { key: 4, icon: 'trophy', title: '定期イベント（予定日外）', badge: '優先度 4', cls: 'p-4' }
   ];
@@ -295,7 +293,7 @@ function render() {
           card.appendChild(mainHit);
         } else if (task.priority === 2) {
           const d = record.lastDoneDate ? diffDays(record.lastDoneDate, todayStr) : 999;
-          const inCycle = !!(record.lastDoneDate && d < 14);
+          const inCycle = !!(record.lastDoneDate && d < WEEKLY_CYCLE_DAYS);
           const latestLog = Array.isArray(record.logs) && record.logs.length > 0 ? record.logs[record.logs.length - 1] : null;
           card.className = 'task-card cycle-card'
             + (task.isSubtask ? ' subtask' : '')
