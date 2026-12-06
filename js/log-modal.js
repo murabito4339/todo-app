@@ -105,6 +105,7 @@ function saveLogEntry() {
 
   state.tasks[task.id] = record;
   recordActivity(todayStr, 1, note ? 1 : 0, false);
+  recordDone(task.id, todayStr, 1);
   saveState();
   closeLogModal();
   render();

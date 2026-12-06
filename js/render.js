@@ -48,6 +48,7 @@ function renderNavigationBar(groups) {
       <span class="nav-label">${tab.label}</span>
     `;
     btn.onclick = () => {
+      closeSubjectPage(true);
       state.activeFilter = tab.key;
       saveState();
       render();
@@ -123,6 +124,16 @@ function render() {
   const homeEl = document.getElementById('home-view');
   const controlsEl = document.getElementById('controls-area');
   const container = document.getElementById('task-sections');
+  const subjectEl = document.getElementById('subject-view');
+  if (activeSubject) {
+    controlsEl.classList.add('hidden');
+    container.classList.add('hidden');
+    homeEl.classList.add('hidden');
+    subjectEl.classList.remove('hidden');
+    renderSubjectPage(activeSubject, tasks);
+    return;
+  }
+  subjectEl.classList.add('hidden');
   if (state.activeFilter === 'home') {
     controlsEl.classList.add('hidden');
     container.classList.add('hidden');
@@ -169,7 +180,8 @@ function render() {
 
     const doneInSec = allInSec.filter(t => isTaskDoneNow(t)).length;
     const secKey = `sec::${sec.key}`;
-    const isSecCollapsed = isSingleView ? false : !!state.collapsed[secKey];
+    // 既定は閉じた状態。本日開催のイベントだけは目立たせるため開いておく
+    const isSecCollapsed = isSingleView ? false : (sec.key !== 'event' && !state.expanded[secKey]);
 
     // 単一タブ時は重複するセクションヘッダーを省略（イベントタブで当日開催があるときだけ区別のため表示）
     const showSectionHeader = !isSingleView || (state.activeFilter === '4' && groups.event.length > 0);
@@ -195,9 +207,10 @@ function render() {
       `;
       if (!isSingleView) {
         secHeader.onclick = () => {
-          state.collapsed[secKey] = !state.collapsed[secKey];
+          const open = !state.expanded[secKey];
+          if (open) state.expanded[secKey] = true; else delete state.expanded[secKey];
           saveState();
-          secEl.classList.toggle('collapsed');
+          secEl.classList.toggle('collapsed', !open);
         };
       }
       secEl.appendChild(secHeader);
@@ -219,28 +232,37 @@ function render() {
 
       const catKey = `cat::${sec.key}::${catName}`;
       currentVisibleCatKeys.push(catKey);
-      const isCatCollapsed = !!state.collapsed[catKey];
+      const isCatCollapsed = sec.key !== 'event' && !state.expanded[catKey];
       const iconName = CATEGORY_ICON_MAP[catName] || 'folder';
 
       const catGroup = document.createElement('div');
       catGroup.className = 'category-group' + (isCatAllDone ? ' all-done' : '') + (isCatCollapsed ? ' collapsed' : '');
 
+      // 教科名を押すと教科ストリークページ、右側（進捗と矢印）を押すと開閉
       const catHeader = document.createElement('div');
       catHeader.className = 'category-header';
+      const subjStreak = getSubjectStreakInfo(catName).current;
       catHeader.innerHTML = `
-        <div class="category-name">
+        <button type="button" class="category-name" aria-label="${escapeHtml(catName)}のストリークを見る">
           ${getIcon(iconName, 'md')}
-          <span>${escapeHtml(catName)}</span>
-        </div>
-        <div class="category-right">
+          <span class="category-name-text">${escapeHtml(catName)}</span>
+          ${subjStreak > 0 ? `<span class="cat-streak-chip">${getIcon('flame', 'xs')}${subjStreak}</span>` : ''}
+          <span class="cat-name-chev" aria-hidden="true">${getIcon('chevronDown', 'xs')}</span>
+        </button>
+        <button type="button" class="category-right" aria-expanded="${!isCatCollapsed}" aria-label="${escapeHtml(catName)}のタスクを${isCatCollapsed ? '開く' : '閉じる'}">
           <span class="cat-progress">${isCatAllDone ? `${getIcon('check', 'xs')}<span>完了</span>` : `${doneCatCount} / ${allCatTasks.length}`}</span>
           <span class="cat-arrow">${getIcon('chevronDown', 'xs')}</span>
-        </div>
+        </button>
       `;
-      catHeader.onclick = () => {
-        state.collapsed[catKey] = !state.collapsed[catKey];
+      catHeader.querySelector('.category-name').onclick = () => openSubjectPage(catName);
+      const toggleBtn = catHeader.querySelector('.category-right');
+      toggleBtn.onclick = () => {
+        const open = !state.expanded[catKey];
+        if (open) state.expanded[catKey] = true; else delete state.expanded[catKey];
         saveState();
-        catGroup.classList.toggle('collapsed');
+        catGroup.classList.toggle('collapsed', !open);
+        toggleBtn.setAttribute('aria-expanded', String(open));
+        toggleBtn.setAttribute('aria-label', `${catName}のタスクを${open ? '閉じる' : '開く'}`);
       };
       catGroup.appendChild(catHeader);
 
@@ -270,7 +292,7 @@ function render() {
           mainHit.innerHTML = `
             <span class="cycle-badge" aria-hidden="true">${getIcon(inCycle ? 'checkCircle' : 'clock', 'sm')}</span>
             <div class="task-body">
-              <div class="task-title">${escapeHtml(task.text)}</div>
+              <div class="task-title">${escapeHtml(task.text)}</div>${task.detail ? `<div class="task-detail">${escapeHtml(task.detail)}</div>` : ''}
               <div class="task-meta"><span class="status-tag">${noteHtml}</span></div>
               ${latestLog && latestLog.note ? `<div class="lt-note-preview">${escapeHtml(latestLog.note)}</div>` : ''}
             </div>
@@ -304,7 +326,7 @@ function render() {
           mainHit.innerHTML = `
             <span class="lt-badge" aria-hidden="true">${done ? getIcon('check', 'sm') : getIcon('mountain', 'sm')}</span>
             <div class="task-body">
-              <div class="task-title">${escapeHtml(task.text)}</div>
+              <div class="task-title">${escapeHtml(task.text)}</div>${task.detail ? `<div class="task-detail">${escapeHtml(task.detail)}</div>` : ''}
               ${target > 0 ? `
                 <div class="lt-progress-wrap">
                   <div class="lt-progress-track"><div class="lt-progress-fill" style="width:${pct}%"></div></div>
@@ -342,7 +364,7 @@ function render() {
           mainHit.innerHTML = `
             <span class="check-btn" aria-hidden="true">${done ? getIcon('check', 'sm') : ''}</span>
             <div class="task-body">
-              <div class="task-title">${escapeHtml(task.text)}</div>
+              <div class="task-title">${escapeHtml(task.text)}</div>${task.detail ? `<div class="task-detail">${escapeHtml(task.detail)}</div>` : ''}
               ${(noteHtml || eventBadge) ? `<div class="task-meta">${eventBadge}${noteHtml ? `<span class="status-tag">${noteHtml}</span>` : ''}</div>` : ''}
             </div>
           `;
@@ -389,15 +411,15 @@ function toggleHideCompleted() {
 }
 
 function toggleAllCollapse() {
-  if (state.activeFilter === 'all') {
-    const keys = ['event', 0, 1, 2, 3, 4].map(k => `sec::${k}`);
-    const anyOpen = keys.some(k => !state.collapsed[k]);
-    keys.forEach(k => { state.collapsed[k] = anyOpen; });
-  } else {
-    if (currentVisibleCatKeys.length === 0) return;
-    const anyOpen = currentVisibleCatKeys.some(k => !state.collapsed[k]);
-    currentVisibleCatKeys.forEach(k => { state.collapsed[k] = anyOpen; });
-  }
+  const keys = state.activeFilter === 'all'
+    ? [1, 2, 3, 4, 0].map(k => `sec::${k}`).concat(currentVisibleCatKeys)
+    : currentVisibleCatKeys;
+  if (keys.length === 0) return;
+  const anyOpen = keys.some(k => state.expanded[k]);
+  keys.forEach(k => {
+    if (anyOpen) delete state.expanded[k];
+    else state.expanded[k] = true;
+  });
   saveState();
   render();
 }

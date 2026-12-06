@@ -38,6 +38,7 @@
 | 8 | `tasks.js` | 完了判定（`isTaskDoneNow`, `isEventToday`）、状態表示、チェック時の処理（`onToggleTask`）。 |
 | 9 | `render.js` | タスク一覧・ボトムナビ・バナーの描画（`render`）と表示切替。 |
 | 10 | `home.js` | ホーム画面（Contributionsグラフ・継続サポート）。 |
+| 10b | `subject.js` | 教科ストリークページ（`openSubjectPage` / `closeSubjectPage` / `renderSubjectPage`、`getSubjectStreakInfo`）。 |
 | 11 | `log-modal.js` | 隔週・中長期タスクの学習ログモーダル。 |
 | 12 | `reward.js` | 宝箱モーダル（`giveReward`, `showRewardStep`, `claimReward`）とヘッダーへのGem飛行（`flyGemsToHeader`）。 |
 | 13 | `celebration.js` | 演出キュー（`queueCelebration`）と全画面セレブレーション（`showCelebrateScreen`, `advanceCelebration`）。 |
@@ -93,11 +94,14 @@
   - `[pN]` タグまたは行末の数字 `N`（`0`〜`4`）を優先度として抽出（正規表現 `/^(.*?)([。．\)\）\s])([0-4])$/` により、全角・半角スペースや句点 `。`・カッコ直後の数字にも対応）。省略時は `0`。
   - `- [x]` で記述されたタスクは完了済みとして扱う。
   - 行頭に2文字以上の空白がある場合（`  - [ ] ...`）は `isSubtask = true`（第3階層のインデント表示）とし、親タスクの優先度を引き継ぐ。
+- `  - テキスト`（字下げあり・チェックボックスなし）: 直前のタスクの説明（`task.detail`）。複数行は ` / ` でつなぐ。IDには含めない。カードではタスク名の下に1行で省略表示する。
+- タスク名はカード上で最大2行に切る。名前は短くし、量や手順は説明に書く方針。
 - タスクIDは親タスクが `${category}::${body}`、子タスクが `${category}::${parentBody}::${body}` で生成されるため、並び順を変えても進捗履歴は維持される（文言を変えると別タスク扱いになる）。
 
 ### 3階層UI構造
 - **第1階層**: 優先度セクション（`本日開催イベント` → `0` → `1` → `2` → `3` → `4` の順）。アコーディオン開閉可。上部タブで絞り込み可能。
-- **第2階層**: 教科ボックス（`.category-group`）。該当セクション内のタスクを出現順にグルーピング。全完了で緑色表示。開閉可。
+- **第2階層**: 教科ボックス（`.category-group`）。該当セクション内のタスクを出現順にグルーピング。全完了で緑色表示。見出しは2つのボタンに分かれる：左の教科名で**教科ストリークページ**、右の「0 / 3」と矢印で開閉。
+- **既定はすべて閉じる・完了済みを隠す**。開いている見出しだけを `state.expanded` に保存する（本日開催イベントのセクションは常に開く）。
 - **第3階層**: タスクカード（`.task-card`）およびインデントされた子タスク（`.subtask`）。
 
 ---
@@ -128,8 +132,10 @@
     "omcDate": "YYYY-MM-DD",
     "abcDate": "YYYY-MM-DD",
     "activeFilter": "0",
-    "hideCompleted": false,
-    "collapsed": {},
+    "hideCompleted": true,
+    "expanded": {},
+    "doneLog": { "YYYY-MM-DD": { "教科::タスク名": 1 } },
+    "uiVersion": 3,
     "bestStreak": 0,
     "activityLog": { "YYYY-MM-DD": { "count": 0, "dailyDone": false, "notes": 0, "frozen": false } },
     "pendingFreezeNotice": { "used": 1, "before": 2, "after": 1, "dates": ["YYYY-MM-DD"], "streak": 12 },
@@ -174,7 +180,20 @@
 
 ---
 
-### 7-4. 元に戻すバー
+### 7-4. カードのステータス表示
+- `getStatusNoteHtml`（`js/tasks.js`）は、普段は何も出さず、期限が近いとき・過ぎたときだけ表示する（`STATUS_SOON_DAYS` = 3）。
+  - 隔日: 前日に完了した日だけ「今日はお休み」。隔週: 再開の目安（14日）まで3日以内、または過ぎたとき。中長期: 最後の記録から14日以上。定期イベント: 開催の3日前から。
+
+### 7-5. 教科ストリーク
+- `state.doneLog` に「日付 → タスクID → 回数」を保存する（`recordDone`、`js/storage.js`）。タスクの完了（`onToggleTask`）・学習ログの記録（`saveLogEntry`）で+1、今日の完了を外したとき・元に戻したときに-1。
+- 初回だけ、既存の `tasks[id].logs` と `lastDoneDate` から補完する（`backfillDoneLog`）。
+- 教科のストリーク＝その教科のタスクを1つ以上完了・記録した日が連続した日数。今日がまだでも昨日まで続いていれば継続中。
+- 教科ページは `history.pushState({ sqSubject: true })` で開き、Androidの戻る操作で一覧に戻る。ボトムナビを押しても閉じる。
+- `uiVersion` が3未満の保存データは `migrateUiState()` で移行する（`collapsed` を破棄し、閉じる・完了済みを隠すを既定に）。
+- 設定画面の「すべての記録をリセット」（`resetAllProgress()`）は、Gem・ストリーク・Freeze・活動ログ・`doneLog`・`tasks` を消し、設定は残す。
+- ヘッダーはストリーク・Gem・Freezeと設定ボタンだけ。効果音・予定・goals.md編集は設定画面にある（設定から別モーダルへは `swapModal` で切り替え、戻る操作の履歴を増やさない）。
+
+### 7-6. 元に戻すバー
 - タスクを完了にすると、ボトムナビの上に「元に戻す」バーを約6秒表示する（`showUndoSnackbar` / `undoLastToggle`、`js/tasks.js`）。
 - 元に戻すと、そのタスクの記録を完了前の状態に戻し、活動ログの回数を1減らす。受け取った宝箱やストリークは戻さない。
 - 完了・未完了の切り替えに確認ダイアログは出さない。

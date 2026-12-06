@@ -24,6 +24,9 @@ function isTaskDoneNow(task) {
   return false;
 }
 
+// カードの小さなステータス表示。普段は出さず、期限が近いとき・過ぎたときだけ出す
+const STATUS_SOON_DAYS = 3;
+
 function getStatusNoteHtml(task) {
   const record = state.tasks[task.id] || {};
   const todayStr = getTodayStr();
@@ -32,38 +35,30 @@ function getStatusNoteHtml(task) {
   }
   if (task.priority === 1 && record.lastDoneDate) {
     const d = diffDays(record.lastDoneDate, todayStr);
-    if (d === 0) return `${getIcon('checkBadge', 'sm')} <span>今日完了（次は明後日）</span>`;
-    if (d === 1) return `${getIcon('rest', 'sm')} <span>昨日完了（今日はお休み）</span>`;
+    if (d === 1) return `${getIcon('rest', 'sm')} <span>今日はお休み</span>`;
   }
-  if (task.priority === 2) {
-    if (!record.lastDoneDate) return `${getIcon('clock', 'sm')} <span>未記録（隔週リズムを作ろう）</span>`;
+  if (task.priority === 2 && record.lastDoneDate) {
+    // 隔週：再開の目安（14日）まで3日を切ったら / 過ぎたら
     const d = diffDays(record.lastDoneDate, todayStr);
-    if (d === 0) return `${getIcon('checkCircle', 'sm')} <span>今日記録済み（累計 ${record.steps || 1}回）</span>`;
-    if (d < 14) return `${getIcon('checkCircle', 'sm')} <span>${d}日前に実施（目安まであと${14 - d}日）</span>`;
-    return `${getIcon('clock', 'sm')} <span>前回から${d}日経過（そろそろ再開目安）</span>`;
+    const left = 14 - d;
+    if (left <= 0) return `${getIcon('clock', 'sm')} <span>前回から${d}日（再開の目安を過ぎています）</span>`;
+    if (left <= STATUS_SOON_DAYS) return `${getIcon('clock', 'sm')} <span>あと${left}日で再開の目安</span>`;
   }
-  if (task.priority === 3) {
-    const steps = record.steps || 0;
-    if (steps === 0 && !record.lastDoneDate) return `${getIcon('sprout', 'sm')} <span>未着手（タップで記録・メモ）</span>`;
-    const d = record.lastDoneDate ? diffDays(record.lastDoneDate, todayStr) : 999;
-    const recentLabel = d === 0 ? '今日' : (d < 999 ? `${d}日前` : '記録あり');
-    return `${getIcon('chart', 'sm')} <span>累計 ${steps}回（最終: ${recentLabel}）</span>`;
+  if (task.priority === 3 && record.lastDoneDate && !record.donePermanent) {
+    // 中長期：2週間以上記録がないときだけ
+    const d = diffDays(record.lastDoneDate, todayStr);
+    if (d >= 14) return `${getIcon('clock', 'sm')} <span>最後の記録から${d}日</span>`;
   }
   if (task.priority === 4 && !isEventToday(task)) {
     const upper = task.text.toUpperCase();
-    if (upper.includes('OMC')) {
-      const d = diffDays(todayStr, state.omcDate);
-      return (state.omcDate && d > 0)
-        ? `${getIcon('calendar', 'sm')} <span>次回予定: ${state.omcDate}（あと${d}日）</span>`
-        : `${getIcon('calendar', 'sm')} <span>予定日未設定</span>`;
+    let target = '';
+    if (upper.includes('OMC')) target = state.omcDate;
+    else if (upper.includes('ABC')) {
+      target = (state.abcDate && diffDays(todayStr, state.abcDate) > 0) ? state.abcDate : getNextSaturdayStr(todayStr);
     }
-    if (upper.includes('ABC')) {
-      const targetDate = (state.abcDate && diffDays(todayStr, state.abcDate) > 0)
-        ? state.abcDate
-        : getNextSaturdayStr(todayStr);
-      const d = diffDays(todayStr, targetDate);
-      const label = state.abcDate && diffDays(todayStr, state.abcDate) > 0 ? '次回予定' : '次回(土曜自動)';
-      return `${getIcon('calendar', 'sm')} <span>${label}: ${targetDate}（あと${d}日）</span>`;
+    const d = target ? diffDays(todayStr, target) : -1;
+    if (d > 0 && d <= STATUS_SOON_DAYS) {
+      return `${getIcon('calendar', 'sm')} <span>${d === 1 ? '明日' : `${d}日後`}に開催（${target.slice(5).replace('-', '/')}）</span>`;
     }
   }
   return '';
@@ -90,9 +85,11 @@ function onToggleTask(task, isTodayEvent, cardEl) {
   state.tasks[task.id] = record;
   if (!wasDone) {
     recordActivity(todayStr, 1, 0, false);
+    recordDone(task.id, todayStr, 1);
   } else if (doneTodayBefore && task.priority !== 3) {
     // 今日つけたチェックを外したときは、活動ログの回数も戻す
     recordActivity(todayStr, -1, 0, false);
+    recordDone(task.id, todayStr, -1);
   }
   saveState();
 
@@ -196,7 +193,10 @@ function undoLastToggle() {
   if (prevRecord) state.tasks[taskId] = prevRecord;
   else delete state.tasks[taskId];
   // 宝箱やストリークはすでに受け取った扱いのまま、活動ログの回数だけ戻す
-  if (date === getTodayStr()) recordActivity(date, -1, 0, false);
+  if (date === getTodayStr()) {
+    recordActivity(date, -1, 0, false);
+    recordDone(taskId, date, -1);
+  }
   saveState();
   hideUndoSnackbar();
   render();

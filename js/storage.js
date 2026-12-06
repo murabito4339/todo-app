@@ -63,17 +63,20 @@ function loadState() {
       const parsed = JSON.parse(saved);
       if (parsed && typeof parsed === 'object') {
         state = { ...state, ...parsed };
+        if (!('uiVersion' in parsed)) state.uiVersion = 0; // 旧バージョンの保存データ
       }
     } catch (e) {
       console.warn('Failed to parse saved state:', e);
     }
   }
   if (state.activeFilter === 'event') state.activeFilter = '4';
+  let migrated = migrateUiState();
   if (!Number.isFinite(Number(state.dayResetHour))) state.dayResetHour = 4;
   if (!Number.isFinite(Number(state.streakFreezes))) state.streakFreezes = 0;
   if (!Number.isFinite(Number(state.bestStreak))) state.bestStreak = 0;
   state.bestStreak = Math.max(state.bestStreak, state.streak || 0);
-  let dirty = backfillActivityLog();
+  let dirty = backfillActivityLog() || migrated;
+  if (backfillDoneLog()) dirty = true;
   if (!state.homeTabSeen) {
     state.activeFilter = 'home';
     state.homeTabSeen = true;
@@ -102,6 +105,84 @@ function loadState() {
     dirty = true;
   }
   if (dirty) saveState();
+}
+
+// v3: 一覧は既定ですべて閉じる・完了済みを隠す（開いている見出しだけを expanded に保存）
+function migrateUiState() {
+  let changed = false;
+  if ((Number(state.uiVersion) || 0) < 3) {
+    state.hideCompleted = true;
+    state.expanded = {};
+    delete state.collapsed;
+    // 一時的に入っていた別バージョンの画面設定は使わないので消す
+    ['view', 'taskFilter', 'todayPlan', 'theme'].forEach(k => delete state[k]);
+    if (!['home', 'all', '0', '1', '2', '3', '4'].includes(String(state.activeFilter))) state.activeFilter = '0';
+    state.uiVersion = 3;
+    changed = true;
+  }
+  if (!state.expanded || typeof state.expanded !== 'object') { state.expanded = {}; changed = true; }
+  if (!state.doneLog || typeof state.doneLog !== 'object') { state.doneLog = {}; changed = true; }
+  return changed;
+}
+
+/* ---------- 教科ストリーク用：日付ごとのタスク完了・記録回数 ---------- */
+function recordDone(taskId, dateStr, delta = 1) {
+  if (!taskId || !dateStr) return;
+  if (!state.doneLog || typeof state.doneLog !== 'object') state.doneLog = {};
+  const day = state.doneLog[dateStr] || {};
+  const next = (day[taskId] || 0) + delta;
+  if (next > 0) day[taskId] = next;
+  else delete day[taskId];
+  if (Object.keys(day).length > 0) state.doneLog[dateStr] = day;
+  else delete state.doneLog[dateStr];
+}
+
+// 既存の記録（隔週・中長期のログ、各タスクの最終完了日）から一度だけ補完する
+function backfillDoneLog() {
+  if (state.doneLogBackfilled) return false;
+  Object.entries(state.tasks || {}).forEach(([id, rec]) => {
+    if (!rec) return;
+    if (Array.isArray(rec.logs) && rec.logs.length > 0) {
+      rec.logs.forEach(l => { if (l && l.date) recordDone(id, l.date, 1); });
+    } else if (rec.lastDoneDate) {
+      recordDone(id, rec.lastDoneDate, 1);
+    }
+  });
+  state.doneLogBackfilled = true;
+  return true;
+}
+
+// 設定画面の「すべての記録をリセット」：ストリーク・Gem・各タスクの進捗を消す（表示や予定などの設定は残す）
+function resetAllProgress() {
+  const ok = confirm(
+    'ストリーク・自己ベスト・Streak Freeze・Gem・活動ログ・教科ごとの記録・各タスクの進捗とメモをすべて削除します。\n'
+    + 'この操作は元に戻せません。必要なら先に「JSONエクスポート」でバックアップしてください。\n\n'
+    + '本当にリセットしますか？'
+  );
+  if (!ok) return;
+  Object.assign(state, {
+    gems: 0,
+    streak: 0,
+    bestStreak: 0,
+    streakFreezes: 0,
+    lastStreakDate: '',
+    dailyRewardDate: '',
+    activityLog: {},
+    activityBackfilled: true,
+    doneLog: {},
+    doneLogBackfilled: true,
+    tasks: {}
+  });
+  delete state.pendingFreezeNotice;
+  celebrationQueue = [];
+  displayStreakOverride = null;
+  displayFreezeOverride = null;
+  if (typeof hideUndoSnackbar === 'function') hideUndoSnackbar();
+  saveState();
+  updateHeaderStats();
+  renderSettingsModal();
+  render();
+  alert('すべての記録をリセットしました。');
 }
 
 function saveState() {
@@ -138,6 +219,7 @@ function importBackupData(event) {
       }
       if (!confirm('現在の進捗と目標データをバックアップの内容で上書き復元しますか？')) return;
       state = { ...state, ...parsed.state };
+      if (!('uiVersion' in parsed.state)) state.uiVersion = 0;
       saveState();
       if (typeof parsed.mdText === 'string' && parsed.mdText.trim()) {
         currentMdText = parsed.mdText;

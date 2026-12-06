@@ -4,8 +4,9 @@ function initStaticIcons() {
   document.getElementById('gem-icon').innerHTML = getIcon('gem', 'md');
   document.getElementById('freeze-icon').innerHTML = getIcon('shield', 'sm');
   document.getElementById('settings-btn').innerHTML = getIcon('settings', 'sm');
-  document.getElementById('schedule-btn-icon').innerHTML = getIcon('calendar', 'sm');
-  document.getElementById('editor-btn-icon').innerHTML = getIcon('edit', 'sm');
+  document.getElementById('settings-cal-icon').innerHTML = getIcon('calendar', 'md');
+  document.getElementById('settings-edit-icon').innerHTML = getIcon('edit', 'md');
+  document.querySelectorAll('.settings-link-chev').forEach(el => { el.innerHTML = getIcon('chevronDown', 'xs'); });
   document.getElementById('reward-gem-hero').innerHTML = getIcon('gem', 'xl');
   document.getElementById('reward-counter-icon').innerHTML = getIcon('gem');
   document.getElementById('modal-cal-icon').innerHTML = getIcon('calendar', 'md');
@@ -31,7 +32,9 @@ function updateHeaderStats() {
   } else {
     freezePill.classList.add('hidden');
   }
-  document.getElementById('sound-btn').innerHTML = getIcon(state.soundEnabled ? 'soundOn' : 'soundOff', 'sm');
+  const soundBtn = document.getElementById('sound-btn');
+  soundBtn.innerHTML = `${getIcon(state.soundEnabled ? 'soundOn' : 'soundOff', 'sm')}<span>${state.soundEnabled ? 'オン' : 'オフ'}</span>`;
+  soundBtn.setAttribute('aria-pressed', String(!!state.soundEnabled));
 }
 
 function toggleSound() {
