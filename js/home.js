@@ -79,11 +79,11 @@ function renderHomeView(tasks) {
     <section class="home-card">
       <div class="home-card-header">
         <div class="home-card-title">${getIcon('flame', 'md')}<span>学習ストリーク</span></div>
-        <span class="home-card-sub">Dailyを1つ以上で連続記録+1</span>
+        <span class="home-card-sub">Dailyを${STREAK_REQUIRED_DAILIES}つで連続記録+1</span>
       </div>
       <div class="home-stats-grid">
         <div class="home-stat-box accent-orange">
-          ${getIcon(state.streak > 0 ? 'flame' : 'flameOff', 'lg')}
+          ${state.streak > 0 ? getFlameIcon(getFlameTier(state.streak), 'lg') : getIcon('flameOff', 'lg')}
           <div>
             <div class="home-stat-val">${state.streak} 日</div>
             <div class="home-stat-lbl">現在のストリーク</div>

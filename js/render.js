@@ -86,6 +86,8 @@ function render() {
     else groups[t.priority].push(t);
   });
 
+  computeTodayStreakProgress(groups[0]);
+  updateHeaderStats();
   const dailyTotal = groups[0].filter(t => !t.isGroup).length;
   const dailyDone = groups[0].filter(t => !t.isGroup && isTaskDoneNow(t)).length;
   const percent = dailyTotal === 0 ? 0 : Math.round((dailyDone / dailyTotal) * 100);
@@ -139,6 +141,11 @@ function render() {
 
   container.innerHTML = '';
   currentVisibleCatKeys = [];
+
+  // Daily の一覧の先頭に「今日の炎」（あと何個で点火か）を出す
+  if (state.activeFilter === '0' || state.activeFilter === 'all') {
+    container.insertAdjacentHTML('beforeend', renderStreakGoalCard());
+  }
 
   const sectionDefs = [
     { key: 'event', icon: 'bolt', title: '本日開催！特別ミッション', badge: 'TODAY', cls: 'p-event' },

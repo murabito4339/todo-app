@@ -120,9 +120,9 @@ function spawnBurst(originX, originY, count = 26, includeGems = true) {
 }
 
 // ストリークの火の粉（浮力で上がり、ゆらぎながら小さくなる）
-function spawnEmbers(originX, originY, count = 22) {
+function spawnEmbers(originX, originY, count = 22, palette = null) {
   if (prefersReducedMotion()) count = Math.min(count, 6);
-  const colors = ['#FF9600', '#FFC800', '#FF4B4B', '#FFF4B8'];
+  const colors = palette || ['#FF9600', '#FFC800', '#FF4B4B', '#FFF4B8'];
   for (let i = 0; i < count; i++) {
     const angle = -Math.PI / 2 + (Math.random() + Math.random() - 1) * Math.PI * 0.55;
     const speed = FX_RAND(120, 380);

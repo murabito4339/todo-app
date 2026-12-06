@@ -77,8 +77,9 @@ function buildWeekRowHtml(highlightDates = [], todayAnimating = false) {
     else if (entry && entry.frozen) status = 'frozen';
     const isToday = dStr === today;
     const hl = highlightDates.includes(dStr) ? ' hl' : '';
-    let cls = `week-day ${status}${isToday ? ' today' : ''}${hl}`;
-    if (isToday && todayAnimating && status === 'done') cls = `week-day done pending today`;
+    const weakCls = (status === 'done' && entry && entry.weak) ? ' weak' : '';
+    let cls = `week-day ${status}${isToday ? ' today' : ''}${hl}${weakCls}`;
+    if (isToday && todayAnimating && status === 'done') cls = `week-day done pending today${weakCls}`;
     const iconSvg = status === 'frozen'
       ? `<svg viewBox="0 0 20 20"><path d="M10 2V18M3 6L17 14M17 6L3 14" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/></svg>`
       : `<svg viewBox="0 0 20 20"><path d="M5 10.5L8.5 14L15 6.5" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
@@ -102,6 +103,14 @@ function streakMessage(n) {
   return '素晴らしい継続力！明日も火を絶やさないように。';
 }
 
+function weakStreakMessage() {
+  const { done, required } = todayStreakProgress;
+  const remain = Math.max(0, required - done);
+  return remain > 0
+    ? `今日は弱火で記録をつなぎました。あと${remain}つ終えれば、今日のうちに強火に戻せます。`
+    : '今日は弱火で記録をつなぎました。明日はしっかり燃やそう。';
+}
+
 function showCelebrateScreen(step) {
   clearCelebrationTimers();
   const alive = celebrationAlive();
@@ -115,23 +124,38 @@ function showCelebrateScreen(step) {
   const $ = (sel) => body.querySelector(sel);
 
   if (step.type === 'streak') {
-    modal.classList.add('theme-streak');
+    const tier = getFlameTier(step.to);
+    const prevTier = getFlameTier(Math.max(1, step.from));
+    const energy = getFlameEnergy(step.to);
+    const weak = !!step.weak;
+    const tierUp = !!step.tierUp && !weak;
+    modal.classList.add('theme-streak', `flame-${(tierUp ? prevTier : tier).key}`);
+    if (weak) modal.classList.add('is-weak');
+    const labelTitle = weak ? '日連続（弱火）' : '日連続記録！';
     body.innerHTML = `
       <div class="cel-flame-stage" id="cel-flame-stage">
         <div class="cel-flame cel-flame-off">${getBigFlameSvg(false)}</div>
-        <div class="cel-flame cel-flame-on">${getBigFlameSvg(true)}</div>
+        <div class="cel-flame cel-flame-on">${getBigFlameSvg(true, tierUp ? prevTier : tier)}</div>
+        ${tierUp ? `<div class="cel-flame cel-flame-up">${getBigFlameSvg(true, tier)}</div>` : ''}
       </div>
-      <div class="cel-streak-num">${rollNumberHtml(step.from, step.to)}</div>
-      <div class="cel-streak-label">日連続記録！</div>
+      ${tierUp ? `<div class="cel-tier-chip" id="cel-tier-chip" style="--tier-color:${tier.outer}">${getFlameIcon(tier, 'sm')}<span>炎が<b>${tier.name}</b>になった！</span></div>` : ''}
+      <div class="cel-streak-num" style="color:${weak ? 'var(--duo-orange-ink)' : tier.ink}">${rollNumberHtml(step.from, step.to)}</div>
+      <div class="cel-streak-label">${labelTitle}</div>
       <div class="week-card">${buildWeekRowHtml([], true)}</div>
-      <p class="cel-msg">${streakMessage(step.to)}</p>`;
+      <p class="cel-msg">${weak ? weakStreakMessage() : streakMessage(step.to)}</p>`;
     openModalEl('celebrate-modal');
 
     const stage = $('#cel-flame-stage');
     const off = $('.cel-flame-off');
+    // 継続日数が長いほど大きな炎。弱火は小さく
+    const stageScale = weak ? 0.72 : 0.86 + energy * 0.26;
+    Motion.origin(stage, '50% 95%', 'border-box');
+    Motion.set(stage, { scale: stageScale });
     Motion.origin(off, '50% 92%', 'border-box');
     Motion.set(off, { scale: 0.85, opacity: 0 });
     Motion.to(off, { scale: 1, opacity: 1 }, Motion.springs.gentle);
+    const chip = $('#cel-tier-chip');
+    if (chip) Motion.set(chip, { opacity: 0, scale: 0.6 });
     enterSoft($('.cel-streak-num'), 80);
     enterSoft($('.cel-streak-label'), 120);
     enterSoft($('.week-card'), 180, 8);
@@ -141,13 +165,29 @@ function showCelebrateScreen(step) {
       if (!await celebrationStep(alive, 420)) return;
       await igniteFlame(stage, () => {
         playSound('ignite');
-        haptic([20, 40, 30]);
+        haptic(weak ? 15 : [20, 40, 30]);
         const r = stage.getBoundingClientRect();
-        spawnEmbers(r.left + r.width / 2, r.top + r.height * 0.6);
-      });
-      if (!await celebrationStep(alive, 420)) return;
+        spawnEmbers(r.left + r.width / 2, r.top + r.height * 0.6, weak ? 8 : 18 + Math.round(energy * 20), (tierUp ? prevTier : tier).embers);
+      }, energy, weak);
+      if (tierUp) {
+        if (!await celebrationStep(alive, 650)) return;
+        await upgradeFlameColor(stage, () => {
+          playSound('fanfare');
+          haptic([30, 40, 30, 40, 60]);
+          const r = stage.getBoundingClientRect();
+          spawnEmbers(r.left + r.width / 2, r.top + r.height * 0.55, 40, tier.embers);
+          spawnBurst(r.left + r.width / 2, r.top + r.height * 0.4, 24, false);
+          modal.classList.replace(`flame-${prevTier.key}`, `flame-${tier.key}`);
+          Motion.origin(chip, '50% 50%', 'border-box');
+          Motion.to(chip, { opacity: 1, scale: 1 }, Motion.springs.pop);
+        }, energy);
+      }
+      if (!weak) startEmberStream(stage, energy, tier.embers);
+      if (!await celebrationStep(alive, tierUp ? 300 : 420)) return;
       rollNumber($('.num-roll'));
       playSound('roll');
+      // 数字が変わる瞬間、炎がひと呼吸ふくらむ
+      Motion.kick(stage, { scale: weak ? 1 : 3 + energy * 3 }, { stiffness: 300, damping: 14 });
       if (!await celebrationStep(alive, 480)) return;
       const t = $('.week-day.pending');
       if (t) {
@@ -384,9 +424,10 @@ function advanceCelebration(fromPopstate = false) {
   if (step.type === 'streak') {
     displayStreakOverride = null;
     updateHeaderStats();
-    bumpEl(document.querySelector('.stat-pill.streak'), 7);
+    bumpEl(document.querySelector('.stat-pill.streak'), step.weak ? 3 : 7);
     const r = document.getElementById('streak-icon').getBoundingClientRect();
-    spawnEmbers(r.left + r.width / 2, r.top + r.height / 2, 10);
+    spawnEmbers(r.left + r.width / 2, r.top + r.height / 2, step.weak ? 4 : 10, getFlameTier(step.to).embers);
+    render();
   } else if (step.type === 'freezeUsed' || step.type === 'freezeBought') {
     displayFreezeOverride = null;
     updateHeaderStats();

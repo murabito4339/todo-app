@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/log-modal.css">
   <link rel="stylesheet" href="css/celebration.css">
   <link rel="stylesheet" href="css/subject.css">
+  <link rel="stylesheet" href="css/streak.css">
 </head>
 <body>
 
@@ -226,6 +227,11 @@
     </div>
   </div>
 
+  <!-- 弱火（Dailyを1つで記録をつなぐ）の確認。中身は js/streak.js の openWeakModal() -->
+  <div id="weak-modal" class="modal-overlay hidden" onclick="if (event.target === this) closeWeakModal()">
+    <div class="modal-card weak-card" id="weak-card" role="dialog" aria-modal="true"></div>
+  </div>
+
   <!-- 週1・中長期 学習ログモーダル -->
   <div id="log-modal" class="modal-overlay hidden" onclick="if (event.target === this) closeLogModal()">
     <div class="modal-card">
@@ -297,6 +303,7 @@
   <script src="js/scenes.js"></script>
   <script src="js/markdown.js"></script>
   <script src="js/tasks.js"></script>
+  <script src="js/streak.js"></script>
   <script src="js/render.js"></script>
   <script src="js/home.js"></script>
   <script src="js/subject.js"></script>

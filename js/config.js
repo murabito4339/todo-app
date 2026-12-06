@@ -5,7 +5,7 @@ const MD_CACHE_KEY = 'study_quest_md_v1';
 const FREEZE_COST = 50;
 const WEEKLY_CYCLE_DAYS = 7;   // 「週1」タスク（優先度2）の周期。旧「隔日」（優先度1）もここにまとめた
 const SUBJECT_DAILY_GEMS = 10; // 教科のDailyを全部終えたときのボーナス（1日1回）
-const MODAL_IDS = ['reward-modal', 'celebrate-modal', 'schedule-modal', 'editor-modal', 'settings-modal', 'log-modal'];
+const MODAL_IDS = ['reward-modal', 'celebrate-modal', 'schedule-modal', 'editor-modal', 'settings-modal', 'log-modal', 'weak-modal'];
 
 let state = {
   gems: 0,
@@ -48,6 +48,23 @@ let currentCelebration = null;
 let celebrationTimers = [];
 let displayStreakOverride = null;   // ストリーク画面を見せるまでヘッダーの数字を据え置く
 let displayFreezeOverride = null;
+
+// ストリークの点火条件：その日に Daily をこの数だけ完了したら炎がつく（Dailyがこれより少ない日は全部）
+const STREAK_REQUIRED_DAILIES = 3;
+// 「時間がない日は1つで記録をつなぐ」（弱火）は、直近7日間でこの回数まで
+const WEAK_SAVE_LIMIT = 2;
+const WEAK_SAVE_WINDOW_DAYS = 7;
+const WEAK_SAVE_HOLD_MS = 1500;   // 弱火ボタンの長押し時間
+
+// 継続日数で変わる炎の色（min 日以上でその色）。色は Duolingo 風パレットから
+const FLAME_TIERS = [
+  { min: 1,   key: 'orange', ink: '#D96A00', name: 'オレンジの炎', outer: '#FF9600', outerDark: '#E07B00', mid: '#FFC800', core: '#FFF4B8', embers: ['#FF9600', '#FFC800', '#FF4B4B', '#FFF4B8'] },
+  { min: 7,   key: 'red', ink: '#D63A3A',    name: '赤い炎',       outer: '#FF4B4B', outerDark: '#D63A3A', mid: '#FF9600', core: '#FFE27A', embers: ['#FF4B4B', '#FF9600', '#FFC800', '#FFE27A'] },
+  { min: 30,  key: 'purple', ink: '#9B4FD6', name: '紫の炎',       outer: '#CE82FF', outerDark: '#A35BDF', mid: '#FF8AD8', core: '#FFF0FB', embers: ['#CE82FF', '#FF8AD8', '#F5D0FF', '#FFFFFF'] },
+  { min: 100, key: 'blue', ink: '#0F7BB0',   name: '青い炎',       outer: '#1CB0F6', outerDark: '#1287C2', mid: '#7CE0FF', core: '#FFFFFF', embers: ['#1CB0F6', '#7CE0FF', '#DDF6FF', '#FFFFFF'] },
+  { min: 365, key: 'gold', ink: '#A87800',   name: '金の炎',       outer: '#FFC800', outerDark: '#E0A000', mid: '#FFF099', core: '#FFFFFF', embers: ['#FFC800', '#FFF099', '#FFFFFF', '#FF9600'] }
+];
+let todayStreakProgress = { done: 0, required: STREAK_REQUIRED_DAILIES, total: 0 };
 
 // ストリークの節目とボーナスGem
 const STREAK_MILESTONES = { 3: 10, 7: 30, 14: 40, 30: 100, 50: 120, 100: 300, 150: 300, 200: 400, 365: 1000 };

@@ -150,6 +150,13 @@ const Motion = (() => {
     });
 
     rigs.forEach((rig) => {
+      // 画面から外された要素（作り直したアイコンなど）は動きごと捨てる
+      if (!rig.el.isConnected) {
+        rigs.delete(rig.el);
+        const w = rig.waiters; rig.waiters = [];
+        w.forEach((fn) => fn());
+        return;
+      }
       let moving = false;
       for (const prop in rig.springs) {
         const s = rig.springs[prop];
@@ -171,7 +178,6 @@ const Motion = (() => {
         rig.waiters = [];
         w.forEach((fn) => fn());
       }
-      if (!moving && !rig.idles.size && !rig.el.isConnected) rigs.delete(rig.el);
     });
 
     const busy = actors.size > 0 || [...rigs.values()].some((r) => r.idles.size > 0 || Object.values(r.springs).some((s) => !s.atRest()));

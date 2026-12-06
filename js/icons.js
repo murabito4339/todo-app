@@ -379,13 +379,19 @@ function getMascotSvg(mood = 'happy') {
   </svg>`;
 }
 
-// ストリーク画面用の大きな炎（3層を別々に揺らす）
-function getBigFlameSvg(lit = true) {
+// ストリーク画面用の大きな炎（3層＋左右の炎の舌を別々に揺らす）
+// palette: FLAME_TIERS の1段（outer / outerDark / mid / core）。省略時はオレンジ
+function getBigFlameSvg(lit = true, palette = null) {
+  const p = palette || FLAME_TIERS[0];
   const c = lit
-    ? { outer: '#FF9600', outerDark: '#E07B00', mid: '#FFC800', core: '#FFF4B8' }
+    ? { outer: p.outer, outerDark: p.outerDark, mid: p.mid, core: p.core }
     : { outer: '#D4D4D4', outerDark: '#BDBDBD', mid: '#E5E5E5', core: '#F2F2F2' };
+  const licks = lit ? `
+    <g class="fl-lick fl-lick-l"><path d="M42 92C26 84 20 64 26 44C30 60 38 66 48 72Z" fill="${c.outerDark}"/></g>
+    <g class="fl-lick fl-lick-r"><path d="M78 92C94 84 100 64 94 44C90 60 82 66 72 72Z" fill="${c.outerDark}"/></g>` : '';
   return `
   <svg class="big-flame-svg ${lit ? 'lit' : 'unlit'}" viewBox="0 0 120 140" fill="none">
+    ${licks}
     <g class="fl-outer">
       <path d="M62 4C62 4 104 32 104 82C104 114 84 134 60 134C36 134 16 114 16 84C16 62 28 46 38 36C38 50 46 58 46 58C46 58 46 28 62 4Z" fill="${c.outer}"/>
       <path d="M60 134C84 134 104 114 104 82C104 70 100 60 95 51C98 80 84 116 60 120Z" fill="${c.outerDark}"/>
@@ -397,6 +403,19 @@ function getBigFlameSvg(lit = true) {
       <path d="M60 82C60 82 72 92 72 106C72 116 66 121 60 121C54 121 48 116 48 106C48 96 60 82 60 82Z" fill="${c.core}"/>
     </g>
   </svg>`;
+}
+
+// ヘッダー・ホーム用の小さな炎（継続日数の段階の色で塗る）
+function getFlameIcon(palette = null, extraClass = '') {
+  if (!palette) return getIcon('flameOff', extraClass);
+  const p = palette;
+  return `<span class="svg-icon ${extraClass}"><svg viewBox="0 0 32 32" fill="none">
+    <path d="M16.5 2.5C16.5 2.5 25.5 9 25.5 18.5C25.5 24.5 21.3 29.5 16 29.5C10.7 29.5 6.5 25 6.5 19C6.5 14.5 9 11 11.5 9C11.5 12 13 13.5 13 13.5C13 13.5 13.5 7.5 16.5 2.5Z" fill="${p.outer}"/>
+    <path d="M25.5 18.5C25.5 24.5 21.3 29.5 16 29.5C19 27 20.5 23.5 20 19.5C22 19.5 24 19 25.4 17.2Z" fill="${p.outerDark}"/>
+    <path d="M16 12.5C16 12.5 21 16.5 21 21.5C21 25 18.8 27.5 16 27.5C13.2 27.5 11 25 11 21.5C11 18 13.7 15 16 12.5Z" fill="${p.mid}"/>
+    <path d="M16 18.5C16 18.5 18.2 20.5 18.2 23C18.2 24.8 17.2 26 16 26C14.8 26 13.8 24.8 13.8 23C13.8 21 16 18.5 16 18.5Z" fill="${p.core}"/>
+    <path d="M10 16.5C9.6 17.8 9.5 19 9.6 20.2" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="2" stroke-linecap="round"/>
+  </svg></span>`;
 }
 
 // Streak Freeze用の大きな氷の盾（左右に割れる2ピース構成）
