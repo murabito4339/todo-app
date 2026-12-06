@@ -22,7 +22,7 @@
 | `js/` | 機能ごとのスクリプト（下表）。ビルドなしの通常の `<script>` で、関数・変数はグローバルに共有される。 |
 | `goals.md` | ユーザーの目標・タスクリスト本体（`fetch('./goals.md')` で読み込む）。 |
 | `manifest.json` | PWAマニフェスト（`display: "standalone"`, `theme_color: "#ffffff"`。ヘッダーの白とそろえる）。 |
-| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v11`。 |
+| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v14`。 |
 | `icon-192.png` / `icon-512.png` | PWAインストール要件用のアプリアイコン画像。 |
 
 ### `js/`（`index.html` での読み込み順）
@@ -33,7 +33,9 @@
 | 3 | `icons.js` | 自作SVGアイコン集（`SVG_PATHS`, `getIcon`）、宝箱（`getChestSvg`）、マスコット（`getMascotSvg`）、大きな炎（`getBigFlameSvg`）、氷の盾（`getBigShieldSvg`）。 |
 | 4 | `storage.js` | `loadState` / `saveState`、活動ログ（`recordActivity`）、**Streak Freezeの自動消費**、バックアップの書き出し・読み込み。 |
 | 5 | `audio.js` | Web Audio APIの効果音（`playSound`, `playTones`）。 |
+| 2b | `motion.js` | 自作モーションエンジン（`Motion.to` ばね / `Motion.kick` 速度を足す / `Motion.fall` 放物運動 / `Motion.fling` / `Motion.idle` ノイズの揺れ / `Motion.stopWithin`）。 |
 | 6 | `fx.js` | Canvasパーティクル（`spawnBurst`, `spawnEmbers`, `spawnIceShards`）と飛行Gem（`spawnFlyingGems`）。 |
+| 6b | `scenes.js` | 演出ごとの動き（炎の点火とゆらぎ、マスコットのジャンプ・腕・呼吸、宝箱、盾、バッジの落下、数字ロール、チェックの線描き）。 |
 | 7 | `markdown.js` | `goals.md` の取得・更新チェック・パース（`parseGoalsMd`）。 |
 | 8 | `tasks.js` | 完了判定（`isTaskDoneNow`, `isEventToday`）、状態表示、チェック時の処理（`onToggleTask`）。 |
 | 9 | `render.js` | タスク一覧・ボトムナビ・バナーの描画（`render`）と表示切替。 |
@@ -174,9 +176,20 @@
 - 「つづける」ボタンは演出が終わるまで非表示（`.btn-wait`）。タイマーは `celebrationLater()` で登録し、画面を閉じるときにまとめて解除する。
 - 動きを減らす設定（`prefers-reduced-motion`）がオンなら、待ち時間を短くしアニメーションをほぼ無効にする。
 
+### 7-1b. アニメーションの作り方（ルール）
+- **動きはすべてコードで作る**（数枚の絵を切り替える方式は使わない）。演出の動きは `js/motion.js` のばね・放物運動・ノイズと、`js/scenes.js` の演出関数で作り、CSS の `@keyframes` は増やさない。
+- **同じバウンス曲線を使い回さない**。`cubic-bezier(0.34, 1.56, 0.64, 1)` は使わない。CSS で動かす小さなUIは `var(--ease-out)`（行き過ぎない）を使う。
+- ばねは `Motion.springs` のプリセットを使う：文字・カードの入場は `gentle`（行き過ぎない）、数字の切り替えは `snappy`、着地は `pop`、蓋や腕などの付属パーツは `wobbly`、ヘッダーの跳ねは `bump`。
+- 取り入れる原則：予備動作（跳ぶ前にしゃがむ・開く前に縮む）、つぶしと伸ばし（`squashProps` で体積を保つ）、フォロースルー（腕・蓋・炎の芯が遅れて揺れる）。
+- 待機中の揺れはサイン波の無限ループではなく `Motion.makeNoise()` のノイズで作り、ジャンプや腕振りの間隔はランダムにする。
+- 下からのフェードインを全部の要素に時間差で並べない。見出しだけ少し動かし、本文は不透明度だけ。
+- 粒子（`fx.js`）は実時間（秒）で動かし、空気抵抗・重力・浮力を種類ごとに変える。寿命の最後の3割で消す。
+- 演出の流れは `async` で書き、待つたびに `celebrationStep(alive, ms)` で画面が閉じられていないか確かめる。画面を閉じたら `Motion.stopWithin()` で止める。
+- `prefers-reduced-motion` がオンなら、ばねは即座に目標値、待機中の揺れは動かさず、粒子は数を減らす（`Motion.reduced()`）。
+
 ### 7-2. 宝箱とGem
-1. 回転サンバースト（`.sunburst-bg`）の上で宝箱がシェイク（`shake` 音）。
-2. `620ms` 後に蓋が開き、ヒーローGem＋パーティクル（`spawnBurst`）＋ファンファーレ（`open` 音）＋カウントアップ（`tick` 音）。
+1. 薄いサンバースト（`.sunburst-bg`）の上で宝箱がだんだん強くガタガタ揺れ（ノイズ、`shake` 音）、最後に一瞬縮こまる。
+2. 約`620ms` 後に蓋がばねで開き（揺れが残る）、サンバーストが勢いよく回ってゆっくりになり、ヒーローGem＋パーティクル（`spawnBurst`）＋ファンファーレ（`open` 音）＋カウントアップ（`tick` 音）。
 3. 「うけとる！」で `flyGemsToHeader()` がヘッダーの `#gem-icon` へGemを飛ばし、着弾ごとに数値加算＋バウンス（`gemHit` 音）。節目画面のボーナスGemも同じ関数を使う。
 
 ### 7-3. マスコット

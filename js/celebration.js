@@ -33,6 +33,22 @@ function celebrationLater(fn, ms) {
 function clearCelebrationTimers() {
   celebrationTimers.forEach(clearTimeout);
   celebrationTimers = [];
+  // 進行中の演出（async の流れ）を打ち切り、画面内の動きを止める
+  celebrationSeq++;
+  const modal = document.getElementById('celebrate-modal');
+  if (modal) Motion.stopWithin(modal);
+}
+
+// 演出の流れの中で「この画面がまだ表示中か」を確かめるための番号
+let celebrationSeq = 0;
+function celebrationAlive() {
+  const seq = celebrationSeq;
+  return () => seq === celebrationSeq;
+}
+// alive() が false になったら以降を実行しない待ち時間
+async function celebrationStep(alive, ms) {
+  await Motion.wait(ms);
+  return alive();
 }
 
 function checkPendingNotices() {
@@ -88,6 +104,7 @@ function streakMessage(n) {
 
 function showCelebrateScreen(step) {
   clearCelebrationTimers();
+  const alive = celebrationAlive();
   const modal = document.getElementById('celebrate-modal');
   const body = document.getElementById('celebrate-body');
   const btn = document.getElementById('celebrate-btn');
@@ -95,6 +112,7 @@ function showCelebrateScreen(step) {
   btn.className = 'duo-btn large-btn orange';
   btn.textContent = 'つづける';
   btn.classList.add('btn-wait');
+  const $ = (sel) => body.querySelector(sel);
 
   if (step.type === 'streak') {
     modal.classList.add('theme-streak');
@@ -109,23 +127,38 @@ function showCelebrateScreen(step) {
       <p class="cel-msg">${streakMessage(step.to)}</p>`;
     openModalEl('celebrate-modal');
 
-    celebrationLater(() => {
-      const stage = document.getElementById('cel-flame-stage');
-      stage.classList.add('ignite');
-      playSound('ignite');
-      haptic([20, 40, 30]);
-      const r = stage.getBoundingClientRect();
-      spawnEmbers(r.left + r.width / 2, r.top + r.height * 0.6);
-    }, 450);
-    celebrationLater(() => {
-      body.querySelector('.num-roll').classList.add('rolled');
+    const stage = $('#cel-flame-stage');
+    const off = $('.cel-flame-off');
+    Motion.origin(off, '50% 92%', 'border-box');
+    Motion.set(off, { scale: 0.85, opacity: 0 });
+    Motion.to(off, { scale: 1, opacity: 1 }, Motion.springs.gentle);
+    enterSoft($('.cel-streak-num'), 80);
+    enterSoft($('.cel-streak-label'), 120);
+    enterSoft($('.week-card'), 180, 8);
+    fadeIn($('.cel-msg'), 300);
+
+    (async () => {
+      if (!await celebrationStep(alive, 420)) return;
+      await igniteFlame(stage, () => {
+        playSound('ignite');
+        haptic([20, 40, 30]);
+        const r = stage.getBoundingClientRect();
+        spawnEmbers(r.left + r.width / 2, r.top + r.height * 0.6);
+      });
+      if (!await celebrationStep(alive, 420)) return;
+      rollNumber($('.num-roll'));
       playSound('roll');
-    }, 950);
-    celebrationLater(() => {
-      const t = body.querySelector('.week-day.pending');
-      if (t) { t.classList.remove('pending'); t.classList.add('pop'); playSound('check'); haptic(15); }
-    }, 1450);
-    celebrationLater(() => btn.classList.remove('btn-wait'), 1700);
+      if (!await celebrationStep(alive, 480)) return;
+      const t = $('.week-day.pending');
+      if (t) {
+        t.classList.remove('pending');
+        popDot(t.querySelector('.week-dot'));
+        playSound('check');
+        haptic(15);
+      }
+      if (!await celebrationStep(alive, 260)) return;
+      btn.classList.remove('btn-wait');
+    })();
 
   } else if (step.type === 'milestone') {
     modal.classList.add('theme-milestone');
@@ -136,7 +169,7 @@ function showCelebrateScreen(step) {
     updateHeaderStats();
     body.innerHTML = `
       <div class="sunburst-bg cel-sunburst"></div>
-      <div class="cel-mascot cel-mascot-jump">${getMascotSvg('cheer')}</div>
+      <div class="cel-mascot">${getMascotSvg('cheer')}</div>
       <div class="cel-milestone-badge"><span>${step.days}</span><small>日</small></div>
       <h2 class="cel-title">${step.days}日連続達成！</h2>
       <p class="cel-msg">節目のボーナスをどうぞ。ここまで積み上げた自分をほめよう！</p>
@@ -144,19 +177,44 @@ function showCelebrateScreen(step) {
     btn.textContent = 'うけとる';
     btn.classList.replace('orange', 'green');
     openModalEl('celebrate-modal');
-    celebrationLater(() => {
-      playSound('fanfare');
-      haptic([30, 50, 30, 50, 60]);
-      const r = body.querySelector('.cel-milestone-badge').getBoundingClientRect();
-      spawnBurst(r.left + r.width / 2, r.top + r.height / 2, 40, false);
-    }, 350);
-    celebrationLater(() => btn.classList.remove('btn-wait'), 1100);
+
+    const sunburst = $('.cel-sunburst');
+    const badge = $('.cel-milestone-badge');
+    const pill = $('#cel-gem-pill');
+    Motion.set(sunburst, { scale: 0.5, opacity: 0 });
+    Motion.set(badge, { opacity: 0 });
+    Motion.set(pill, { opacity: 0, scale: 0.7 });
+    mascotCheerEntrance($('.cel-mascot'));
+    enterSoft($('.cel-title'), 380);
+    fadeIn($('.cel-msg'), 480);
+
+    (async () => {
+      if (!await celebrationStep(alive, 200)) return;
+      // マスコットの顔に重ならないよう、少しだけ上から落とす
+      await dropAndLand(badge, {
+        height: 36,
+        onLand: () => {
+          if (!alive()) return;
+          playSound('fanfare');
+          haptic([30, 50, 30, 50, 60]);
+          const r = badge.getBoundingClientRect();
+          spawnBurst(r.left + r.width / 2, r.top + r.height / 2, 40, false);
+          Motion.to(sunburst, { scale: 1, opacity: 0.8 }, { stiffness: 120, damping: 16 });
+          startSunburst(sunburst, { kick: 140 });
+        }
+      });
+      if (!await celebrationStep(alive, 120)) return;
+      Motion.origin(pill, '50% 50%', 'border-box');
+      Motion.to(pill, { opacity: 1, scale: 1 }, Motion.springs.pop);
+      if (!await celebrationStep(alive, 380)) return;
+      btn.classList.remove('btn-wait');
+    })();
 
   } else if (step.type === 'perfect') {
-    // Dailyパーフェクト：トロフィー → 教科のチェックが順に点灯 → 紙吹雪
+    // Dailyパーフェクト：トロフィーが落ちてくる → 教科のチェックが順に描かれる → 紙吹雪
     modal.classList.add('theme-perfect');
-    const chips = (step.subjects || []).map((name, i) => `
-      <span class="perfect-chip" style="animation-delay:${0.55 + i * 0.12}s">
+    const chips = (step.subjects || []).map((name) => `
+      <span class="perfect-chip">
         ${getIcon(CATEGORY_ICON_MAP[name] || 'folder', 'sm')}<span>${escapeHtml(name)}</span>${getIcon('check', 'xs')}
       </span>`).join('');
     body.innerHTML = `
@@ -170,19 +228,55 @@ function showCelebrateScreen(step) {
     btn.textContent = 'やった！';
     btn.classList.replace('orange', 'green');
     openModalEl('celebrate-modal');
-    celebrationLater(() => {
-      playSound('fanfare');
-      haptic([30, 40, 30, 40, 80]);
-      const r = document.getElementById('cel-trophy').getBoundingClientRect();
-      spawnBurst(r.left + r.width / 2, r.top + r.height / 2, 36, false);
-    }, 300);
-    // 画面上部のあちこちから紙吹雪
-    [700, 1000, 1300].forEach((ms, i) => celebrationLater(() => {
-      const w = window.innerWidth;
-      spawnBurst(w * (0.2 + 0.3 * i), window.innerHeight * 0.22, 30, false);
-      playSound('tick', i);
-    }, ms));
-    celebrationLater(() => btn.classList.remove('btn-wait'), 1500);
+
+    const sunburst = $('.cel-sunburst');
+    const trophy = $('#cel-trophy');
+    const chipEls = [...body.querySelectorAll('.perfect-chip')];
+    Motion.set(sunburst, { scale: 0.5, opacity: 0 });
+    Motion.set(trophy, { opacity: 0 });
+    chipEls.forEach((c) => {
+      Motion.origin(c, '50% 50%', 'border-box');
+      Motion.set(c, { opacity: 0, scale: 0.75 });
+      const check = c.querySelector('.svg-icon:last-child svg');
+      if (check) check.style.opacity = '0';
+    });
+    enterSoft($('.cel-title'), 300);
+    enterSoft($('.perfect-count'), 380, 8);
+    fadeIn($('.cel-msg'), 520);
+    mascotCalmEntrance($('.cel-mascot-small'), 600);
+
+    (async () => {
+      if (!await celebrationStep(alive, 120)) return;
+      await dropAndLand(trophy, {
+        height: 120,
+        tilt: 8,
+        onLand: () => {
+          if (!alive()) return;
+          playSound('fanfare');
+          haptic([30, 40, 30, 40, 80]);
+          const r = trophy.getBoundingClientRect();
+          spawnBurst(r.left + r.width / 2, r.top + r.height / 2, 36, false);
+          Motion.to(sunburst, { scale: 1, opacity: 0.8 }, { stiffness: 120, damping: 16 });
+          startSunburst(sunburst, { kick: 120 });
+        }
+      });
+      // 教科チップ：ひとつずつ出て、少し遅れてチェックが描かれる（間隔は少しだけゆらす）
+      for (const c of chipEls) {
+        if (!alive()) return;
+        Motion.to(c, { opacity: 1, scale: 1 }, Motion.springs.pop);
+        drawCheck(c.querySelector('.svg-icon:last-child svg'), 200, 90);
+        await Motion.wait(Motion.rand(60, 95));
+      }
+      // 画面上部のあちこちから紙吹雪（位置も間隔も少しずつずらす）
+      for (let i = 0; i < 3; i++) {
+        if (!await celebrationStep(alive, Motion.rand(220, 330))) return;
+        const w = window.innerWidth;
+        spawnBurst(w * (0.18 + 0.32 * i + Motion.rand(-0.05, 0.05)), window.innerHeight * Motion.rand(0.18, 0.26), 28, false);
+        playSound('tick', i);
+      }
+      if (!await celebrationStep(alive, 150)) return;
+      btn.classList.remove('btn-wait');
+    })();
 
   } else if (step.type === 'freezeUsed') {
     modal.classList.add('theme-ice');
@@ -200,46 +294,72 @@ function showCelebrateScreen(step) {
     updateHeaderStats();
     openModalEl('celebrate-modal');
 
-    celebrationLater(() => {
-      document.getElementById('cel-shield-stage').classList.add('shake');
+    const stage = $('#cel-shield-stage');
+    Motion.origin(stage, '50% 60%', 'border-box');
+    Motion.set(stage, { scale: 0.6, opacity: 0 });
+    Motion.to(stage, { scale: 1, opacity: 1 }, Motion.springs.pop);
+    enterSoft($('.cel-title'), 120);
+    fadeIn($('.cel-msg'), 220);
+    enterSoft($('.week-card'), 260, 8);
+    enterSoft($('.freeze-left'), 340, 8);
+    mascotCalmEntrance($('.cel-mascot-small'), 450);
+
+    (async () => {
+      if (!await celebrationStep(alive, 400)) return;
       playSound('shake');
-    }, 400);
-    celebrationLater(() => {
-      const stage = document.getElementById('cel-shield-stage');
-      stage.classList.remove('shake');
-      stage.classList.add('cracked');
+      await shakeShield(stage, 720);
+      if (!alive()) return;
       playSound('crack');
       haptic([40, 30, 60]);
       const r = stage.getBoundingClientRect();
       spawnIceShards(r.left + r.width / 2, r.top + r.height / 2);
-    }, 1150);
-    celebrationLater(() => {
-      body.querySelectorAll('.week-day.hl').forEach(el => el.classList.add('freeze-in'));
+      shatterShield(stage);
+      if (!await celebrationStep(alive, 480)) return;
+      body.querySelectorAll('.week-day.hl').forEach((el, i) => {
+        el.classList.add('freeze-in');
+        setTimeout(() => popDot(el.querySelector('.week-dot')), i * 80);
+      });
       playSound('chime');
-    }, 1650);
-    celebrationLater(() => {
-      body.querySelector('.freeze-left .num-roll').classList.add('rolled');
-    }, 2000);
-    celebrationLater(() => btn.classList.remove('btn-wait'), 2100);
+      if (!await celebrationStep(alive, 350)) return;
+      rollNumber($('.freeze-left .num-roll'));
+      if (!await celebrationStep(alive, 150)) return;
+      btn.classList.remove('btn-wait');
+    })();
 
   } else if (step.type === 'freezeBought') {
     modal.classList.add('theme-ice');
     body.innerHTML = `
-      <div class="cel-shield-stage equip" id="cel-shield-stage">${getBigShieldSvg()}</div>
+      <div class="cel-shield-stage" id="cel-shield-stage">${getBigShieldSvg()}</div>
       <h2 class="cel-title ice">Streak Freezeを装備！</h2>
       <p class="cel-msg">Dailyができなかった日があっても、1日分だけ連続記録を守ってくれます。</p>
       <div class="freeze-left">保有数：${rollNumberHtml(step.before, step.after)}個</div>`;
     btn.textContent = 'OK';
     btn.classList.replace('orange', 'blue');
     openModalEl('celebrate-modal');
-    playSound('chime');
-    haptic(25);
-    celebrationLater(() => {
-      const r = document.getElementById('cel-shield-stage').getBoundingClientRect();
-      spawnIceShards(r.left + r.width / 2, r.top + r.height / 2, 14, true);
-    }, 300);
-    celebrationLater(() => body.querySelector('.freeze-left .num-roll').classList.add('rolled'), 650);
-    celebrationLater(() => btn.classList.remove('btn-wait'), 800);
+
+    const stage = $('#cel-shield-stage');
+    Motion.set(stage, { opacity: 0 });
+    enterSoft($('.cel-title'), 200);
+    fadeIn($('.cel-msg'), 300);
+    enterSoft($('.freeze-left'), 360, 8);
+
+    (async () => {
+      await dropAndLand(stage, {
+        height: 120,
+        tilt: -6,
+        onLand: () => {
+          if (!alive()) return;
+          playSound('chime');
+          haptic(25);
+          const r = stage.getBoundingClientRect();
+          spawnIceShards(r.left + r.width / 2, r.top + r.height * 0.85, 14, true);
+        }
+      });
+      if (!await celebrationStep(alive, 200)) return;
+      rollNumber($('.freeze-left .num-roll'));
+      if (!await celebrationStep(alive, 150)) return;
+      btn.classList.remove('btn-wait');
+    })();
   }
 }
 
@@ -264,22 +384,14 @@ function advanceCelebration(fromPopstate = false) {
   if (step.type === 'streak') {
     displayStreakOverride = null;
     updateHeaderStats();
-    bumpPill(document.querySelector('.stat-pill.streak'), 'ignite-bump');
+    bumpEl(document.querySelector('.stat-pill.streak'), 7);
     const r = document.getElementById('streak-icon').getBoundingClientRect();
     spawnEmbers(r.left + r.width / 2, r.top + r.height / 2, 10);
   } else if (step.type === 'freezeUsed' || step.type === 'freezeBought') {
     displayFreezeOverride = null;
     updateHeaderStats();
-    bumpPill(document.getElementById('freeze-stat-pill'), 'bump');
+    bumpEl(document.getElementById('freeze-stat-pill'), 5);
     if (step.type === 'freezeBought') playSound('gemHit', 2);
   }
   setTimeout(finishCelebration, 350);
-}
-
-function bumpPill(el, cls) {
-  if (!el) return;
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
-  setTimeout(() => el.classList.remove(cls), 650);
 }
