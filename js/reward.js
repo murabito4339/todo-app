@@ -1,5 +1,7 @@
 /* reward.js : 宝箱モーダルと、ヘッダーへ Gem を飛ばす演出 */
 
+let rewardOpenSeq = 0;
+
 /* ==============================
    リッチ宝箱＆Gem受け取り演出
    ============================== */
@@ -21,44 +23,65 @@ function showRewardStep(title, desc, gemAmount, chestVariant = 'gold') {
   const chestBox = document.getElementById('chest-container');
   const heroGem = document.getElementById('reward-gem-hero');
   const countEl = document.getElementById('reward-gems');
+  const card = document.getElementById('reward-card');
+  const sunburst = document.querySelector('#reward-modal .sunburst-bg');
+  const modal = document.getElementById('reward-modal');
 
+  Motion.stopWithin(modal);
   chestBox.innerHTML = getChestSvg(chestVariant);
-  chestBox.className = 'chest-container shaking';
+  chestBox.className = 'chest-container';
   heroGem.className = 'reward-gem-hero';
+  Motion.set(chestBox, { x: 0, y: 0, rotate: 0, scale: 1, scaleX: 1, scaleY: 1 });
+  Motion.set(heroGem, { opacity: 0 });
   countEl.textContent = '0';
 
   document.getElementById('reward-title').textContent = title;
   document.getElementById('reward-desc').textContent = desc;
   openModalEl('reward-modal');
 
-  playSound('shake');
+  // カードは控えめに出す（大きく弾ませない）
+  Motion.origin(card, '50% 60%', 'border-box');
+  Motion.set(card, { scale: 0.94, opacity: 0, y: 12 });
+  Motion.to(card, { scale: 1, opacity: 1, y: 0 }, { stiffness: 380, damping: 30 });
+  // 背景の光は、開くまで薄く小さく待機
+  Motion.set(sunburst, { scale: 0.8, opacity: 0.35 });
+  startSunburst(sunburst);
 
-  setTimeout(() => {
-    if (document.getElementById('reward-modal').classList.contains('hidden')) return;
-    chestBox.className = 'chest-container opened bouncing';
-    heroGem.classList.add('show');
+  playSound('shake');
+  const opening = ++rewardOpenSeq;
+
+  rattleChest(chestBox, 620).then(() => {
+    if (opening !== rewardOpenSeq || modal.classList.contains('hidden')) return;
+    chestBox.classList.add('opened');
+    openChest(chestBox);
+    launchHeroGem(heroGem);
+    // 開いた勢いで背景の光が一気に広がって回り、だんだんゆっくりになる
+    Motion.to(sunburst, { scale: 1, opacity: 1 }, { stiffness: 160, damping: 14 });
+    startSunburst(sunburst, { kick: 160 });
     playSound('open');
 
     const rect = chestBox.getBoundingClientRect();
     spawnBurst(rect.left + rect.width / 2, rect.top + rect.height * 0.45, 34, true);
 
-    let cur = 0;
-    const stepTime = Math.max(18, Math.floor(420 / gemAmount));
-    countInterval = setInterval(() => {
-      cur++;
-      countEl.textContent = cur;
-      if (cur % 3 === 0 || cur === gemAmount) playSound('tick', cur);
-      if (cur >= gemAmount) clearInterval(countInterval);
-    }, stepTime);
-  }, 620);
+    // カウントアップ：最初は速く、終わりに近づくほどゆっくり（ease-out）
+    const total = Math.max(0.45, Math.min(0.9, 0.3 + gemAmount * 0.01));
+    let shown = 0;
+    clearInterval(countInterval);
+    Motion.tween(total, (p) => {
+      const v = Math.round(gemAmount * p);
+      if (v !== shown) {
+        shown = v;
+        countEl.textContent = v;
+        if (v % 3 === 0 || v === gemAmount) playSound('tick', v);
+      }
+    }, Motion.easeOutCubic, chestBox);
+  });
 }
 
 function tapChest() {
   const chestBox = document.getElementById('chest-container');
   if (!chestBox.classList.contains('opened')) return;
-  chestBox.classList.remove('bouncing');
-  void chestBox.offsetWidth;
-  chestBox.classList.add('bouncing');
+  tapChestBounce(chestBox);
   const rect = chestBox.getBoundingClientRect();
   spawnBurst(rect.left + rect.width / 2, rect.top + rect.height * 0.45, 12, true);
   playSound('check');
@@ -66,6 +89,9 @@ function tapChest() {
 
 function claimReward(fromPopstate = false) {
   clearInterval(countInterval);
+  rewardOpenSeq++;
+  Motion.stopWithin(document.getElementById('reward-modal'));
+  document.getElementById('reward-gems').textContent = pendingRewardGems;
   const amount = pendingRewardGems;
   const startGems = pendingRewardBaseGems;
   if (amount <= 0) {
@@ -98,13 +124,11 @@ function flyGemsToHeader(fromRect, startGems, amount, onDone) {
       playSound('gemHit', idx);
       const progress = (idx + 1) / flyCount;
       gemCountEl.textContent = Math.round(startGems + amount * progress);
-      gemPill.classList.remove('bump');
-      void gemPill.offsetWidth;
-      gemPill.classList.add('bump');
+      // 着弾のたびに速度を足す（連続で当たると自然に大きく跳ねる）
+      bumpEl(gemPill, 4);
     },
     () => {
       gemCountEl.textContent = endGems;
-      setTimeout(() => gemPill.classList.remove('bump'), 200);
       if (onDone) setTimeout(onDone, 250);
     }
   );

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'study-quest-v13';
+const CACHE_NAME = 'study-quest-v14';
 const URLS_TO_CACHE = [
   './',
   './index.html',
@@ -15,10 +15,12 @@ const URLS_TO_CACHE = [
   './css/subject.css',
   './js/config.js',
   './js/utils.js',
+  './js/motion.js',
   './js/icons.js',
   './js/storage.js',
   './js/audio.js',
   './js/fx.js',
+  './js/scenes.js',
   './js/markdown.js',
   './js/tasks.js',
   './js/render.js',
