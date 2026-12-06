@@ -73,6 +73,7 @@ function closeSettingsModal(fromPopstate = false) {
   closeModalEl('settings-modal', fromPopstate);
 }
 function renderSettingsModal() {
+  renderPreviewPanel();
   document.getElementById('shop-freeze-owned').textContent = state.streakFreezes;
   const buyBtn = document.getElementById('buy-freeze-btn');
   buyBtn.disabled = state.gems < FREEZE_COST;

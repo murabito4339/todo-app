@@ -108,6 +108,9 @@
     </div>
   </div>
 
+  <!-- 演出プレビュー中の表示 -->
+  <div id="preview-badge" class="preview-badge hidden">プレビュー中（データは変わりません）</div>
+
   <!-- 全画面セレブレーション（ストリーク / 節目 / Streak Freeze） -->
   <div id="celebrate-modal" class="celebrate-screen hidden" role="dialog" aria-live="polite">
     <div class="celebrate-body" id="celebrate-body"></div>
@@ -185,6 +188,12 @@
           <option value="4">午前 4:00（夜更かし対応）</option>
           <option value="5">午前 5:00</option>
         </select>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-title">演出プレビュー（確認用）</div>
+        <p class="preview-note">各演出をその場で再生します。Gem・ストリーク・フリーズ数などのデータは変わりません。</p>
+        <div class="preview-buttons" id="preview-buttons"></div>
       </div>
 
       <div class="settings-section">
@@ -279,6 +288,7 @@
   <script src="js/celebration.js"></script>
   <script src="js/header.js"></script>
   <script src="js/modals.js"></script>
+  <script src="js/preview.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

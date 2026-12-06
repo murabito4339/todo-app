@@ -22,7 +22,7 @@
 | `js/` | 機能ごとのスクリプト（下表）。ビルドなしの通常の `<script>` で、関数・変数はグローバルに共有される。 |
 | `goals.md` | ユーザーの目標・タスクリスト本体（`fetch('./goals.md')` で読み込む）。 |
 | `manifest.json` | PWAマニフェスト（`display: "standalone"`, `theme_color: "#58CC02"`）。 |
-| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v9`。 |
+| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v10`。 |
 | `icon-192.png` / `icon-512.png` | PWAインストール要件用のアプリアイコン画像。 |
 
 ### `js/`（`index.html` での読み込み順）
@@ -43,7 +43,8 @@
 | 13 | `celebration.js` | 演出キュー（`queueCelebration`）と全画面セレブレーション（`showCelebrateScreen`, `advanceCelebration`）。 |
 | 14 | `header.js` | ヘッダーの数値更新（`updateHeaderStats`）、静的アイコンの初期化。 |
 | 15 | `modals.js` | モーダル共通（`openModalEl` / `closeModalEl`）、予定・MD編集・設定・ショップ、戻るボタン（`popstate`）対応。 |
-| 16 | `main.js` | `initApp` によるアプリ起動、日付変更の検知、Service Worker登録。**必ず最後に読み込む。** |
+| 16 | `preview.js` | 設定画面の「演出プレビュー」。`preview: true` を付けたステップをキューに積み、実データを変えずに各演出を再生する。 |
+| 17 | `main.js` | `initApp` によるアプリ起動、日付変更の検知、Service Worker登録。**必ず最後に読み込む。** |
 
 ### `css/`
 | ファイル | 役割 |
@@ -154,6 +155,7 @@
 | `freezeUsed` | 氷の盾が割れる → 休んだ日が氷マスに → 残数が減る | 起動時・日付変更時に `pendingFreezeNotice` があれば |
 | `freezeBought` | 盾が回転して装備される | ショップで購入 |
 
+- ステップに `preview: true` を付けると、Gem加算や保存をせずに演出だけを再生し、終わったらヘッダーを実データの値に戻す（`restoreHeaderAfterPreview`）。カレンダーは `forceDone` / `forceFrozen` で見せたい状態を指定できる。新しい演出を追加したら `js/preview.js` の `PREVIEW_ITEMS` にもボタンを足すこと。
 - ストリーク画面を見せるまで、ヘッダーの数字は `displayStreakOverride` で前の値のまま据え置く（フリーズ数は `displayFreezeOverride`）。
 - 「つづける」ボタンは演出が終わるまで非表示（`.btn-wait`）。タイマーは `celebrationLater()` で登録し、画面を閉じるときにまとめて解除する。
 - 動きを減らす設定（`prefers-reduced-motion`）がオンなら、待ち時間を短くしアニメーションをほぼ無効にする。

@@ -13,15 +13,18 @@ function runNextCelebration() {
   if (currentCelebration || celebrationQueue.length === 0) return;
   currentCelebration = celebrationQueue.shift();
   const step = currentCelebration;
+  setPreviewBadge(!!step.preview);
   if (step.type === 'reward') {
-    showRewardStep(step.title, step.desc, step.gemAmount, step.chestVariant);
+    showRewardStep(step.title, step.desc, step.gemAmount, step.chestVariant, !!step.preview);
   } else {
     showCelebrateScreen(step);
   }
 }
 
 function finishCelebration() {
+  if (currentCelebration && currentCelebration.preview) restoreHeaderAfterPreview();
   currentCelebration = null;
+  if (celebrationQueue.length === 0) setPreviewBadge(false);
   if (celebrationQueue.length > 0) {
     setTimeout(runNextCelebration, 180);
   }
@@ -45,7 +48,8 @@ function checkPendingNotices() {
 }
 
 // 今週（月〜日）のカレンダー行
-function buildWeekRowHtml(highlightDates = [], todayAnimating = false) {
+// forceDone / forceFrozen はプレビュー用（実データにない状態を見せる）
+function buildWeekRowHtml(highlightDates = [], todayAnimating = false, forceDone = [], forceFrozen = []) {
   const today = getTodayStr();
   const [y, m, d] = today.split('-').map(Number);
   const dow = new Date(y, m - 1, d).getDay(); // 0=日
@@ -57,7 +61,8 @@ function buildWeekRowHtml(highlightDates = [], todayAnimating = false) {
     const entry = (state.activityLog || {})[dStr];
     let status = 'empty';
     if (dStr > today) status = 'future';
-    else if (entry && entry.dailyDone) status = 'done';
+    else if (forceFrozen.includes(dStr)) status = 'frozen';
+    else if (forceDone.includes(dStr) || (entry && entry.dailyDone)) status = 'done';
     else if (entry && entry.frozen) status = 'frozen';
     const isToday = dStr === today;
     const hl = highlightDates.includes(dStr) ? ' hl' : '';
@@ -105,7 +110,7 @@ function showCelebrateScreen(step) {
       </div>
       <div class="cel-streak-num">${rollNumberHtml(step.from, step.to)}</div>
       <div class="cel-streak-label">日連続記録！</div>
-      <div class="week-card">${buildWeekRowHtml([], true)}</div>
+      <div class="week-card">${buildWeekRowHtml([], true, step.forceDone || [])}</div>
       <p class="cel-msg">${streakMessage(step.to)}</p>`;
     openModalEl('celebrate-modal');
 
@@ -131,8 +136,10 @@ function showCelebrateScreen(step) {
     modal.classList.add('theme-milestone');
     pendingRewardBaseGems = state.gems;
     pendingRewardGems = step.gems;
-    state.gems += step.gems;
-    saveState();
+    if (!step.preview) {
+      state.gems += step.gems;
+      saveState();
+    }
     updateHeaderStats();
     body.innerHTML = `
       <div class="sunburst-bg cel-sunburst"></div>
@@ -159,7 +166,7 @@ function showCelebrateScreen(step) {
       <div class="cel-shield-stage" id="cel-shield-stage">${getBigShieldSvg()}</div>
       <h2 class="cel-title ice">Streak Freezeが<br>記録を守りました！</h2>
       <p class="cel-msg">${daysText}をカバーしたので、<b>${step.streak}日</b>の連続記録はそのままです。</p>
-      <div class="week-card ice">${buildWeekRowHtml(step.dates)}</div>
+      <div class="week-card ice">${buildWeekRowHtml(step.dates, false, step.forceDone || [], step.preview ? step.dates : [])}</div>
       <div class="freeze-left">残りのStreak Freeze：${rollNumberHtml(step.before, step.after)}個</div>
       <div class="cel-mascot cel-mascot-small">${getMascotSvg('relieved')}</div>`;
     btn.textContent = 'よかった！';
@@ -189,6 +196,12 @@ function showCelebrateScreen(step) {
       body.querySelector('.freeze-left .num-roll').classList.add('rolled');
     }, 2000);
     celebrationLater(() => btn.classList.remove('btn-wait'), 2100);
+
+  } else if (step.type === 'mascotGallery') {
+    body.innerHTML = buildMascotGalleryHtml();
+    btn.textContent = 'とじる';
+    openModalEl('celebrate-modal');
+    celebrationLater(() => btn.classList.remove('btn-wait'), 300);
 
   } else if (step.type === 'freezeBought') {
     modal.classList.add('theme-ice');
@@ -230,13 +243,13 @@ function advanceCelebration(fromPopstate = false) {
   closeModalEl('celebrate-modal', fromPopstate);
 
   if (step.type === 'streak') {
-    displayStreakOverride = null;
+    displayStreakOverride = step.preview ? step.to : null;
     updateHeaderStats();
     bumpPill(document.querySelector('.stat-pill.streak'), 'ignite-bump');
     const r = document.getElementById('streak-icon').getBoundingClientRect();
     spawnEmbers(r.left + r.width / 2, r.top + r.height / 2, 10);
   } else if (step.type === 'freezeUsed' || step.type === 'freezeBought') {
-    displayFreezeOverride = null;
+    displayFreezeOverride = step.preview ? step.after : null;
     updateHeaderStats();
     bumpPill(document.getElementById('freeze-stat-pill'), 'bump');
     if (step.type === 'freezeBought') playSound('gemHit', 2);

@@ -7,14 +7,16 @@ function giveReward(title, desc, gemAmount, chestVariant = 'gold') {
   queueCelebration({ type: 'reward', title, desc, gemAmount, chestVariant });
 }
 
-function showRewardStep(title, desc, gemAmount, chestVariant = 'gold') {
+function showRewardStep(title, desc, gemAmount, chestVariant = 'gold', preview = false) {
   if (pendingRewardGems > 0) {
     document.getElementById('gem-count').textContent = state.gems;
   }
   pendingRewardBaseGems = state.gems;
   pendingRewardGems = gemAmount;
-  state.gems += gemAmount;
-  saveState();
+  if (!preview) {
+    state.gems += gemAmount;
+    saveState();
+  }
   document.getElementById('gem-count').textContent = pendingRewardBaseGems;
   clearInterval(countInterval);
 
@@ -78,6 +80,15 @@ function claimReward(fromPopstate = false) {
   const fromRect = fromEl.getBoundingClientRect();
   closeModalEl('reward-modal', fromPopstate);
   flyGemsToHeader(fromRect, startGems, amount, finishCelebration);
+}
+
+// プレビューで増やして見せたヘッダーの数字を、本物の値に戻す
+function restoreHeaderAfterPreview(delay = 900) {
+  setTimeout(() => {
+    displayStreakOverride = null;
+    displayFreezeOverride = null;
+    updateHeaderStats();
+  }, delay);
 }
 
 // 画面上の位置からヘッダーのGemへ飛ばし、着弾ごとに数字を増やす
