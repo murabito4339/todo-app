@@ -313,10 +313,12 @@ function render() {
             + (task.isSubtask ? ' subtask' : '')
             + (inCycle ? ' cycle-ok' : ' cycle-due');
 
+          const goal = getTaskGoal(task);
           mainHit.innerHTML = `
             <span class="cycle-badge" aria-hidden="true">${getIcon(inCycle ? 'checkCircle' : 'clock', 'sm')}</span>
             <div class="task-body">
               <div class="task-title">${escapeHtml(task.text)}</div>${task.detail ? `<div class="task-detail">${escapeHtml(task.detail)}</div>` : ''}
+              ${goalBarHtml(goal)}
               <div class="task-meta"><span class="status-tag">${noteHtml}</span></div>
               ${latestLog && latestLog.note ? `<div class="lt-note-preview">${escapeHtml(latestLog.note)}</div>` : ''}
             </div>
@@ -334,17 +336,13 @@ function render() {
           const logBtn = document.createElement('button');
           logBtn.type = 'button';
           logBtn.className = 'log-open-btn';
-          logBtn.textContent = getQuickLogLabel(task);
-          logBtn.setAttribute('aria-label', `${task.text}をやったことにする`);
-          logBtn.onclick = () => quickLog(task.id, card);
+          logBtn.textContent = '記録';
+          logBtn.setAttribute('aria-label', `${task.text}を記録する`);
+          logBtn.onclick = () => openLogModal(task.id);
           card.appendChild(logBtn);
         } else if (task.priority === 3) {
           const latestLog = Array.isArray(record.logs) && record.logs.length > 0 ? record.logs[record.logs.length - 1] : null;
-          const target = Number(record.target) || 0;
-          const curVal = Number(record.progressValue) || 0;
-          const unit = record.unit ? ` ${escapeHtml(record.unit)}` : '';
-          const pct = target > 0 ? Math.min(100, Math.round((curVal / target) * 100)) : 0;
-
+          const goal = getTaskGoal(task);
           card.className = 'task-card longterm-card'
             + (task.isSubtask ? ' subtask' : '')
             + (done ? ' done' : '');
@@ -353,12 +351,7 @@ function render() {
             <span class="lt-badge" aria-hidden="true">${done ? getIcon('check', 'sm') : getIcon('mountain', 'sm')}</span>
             <div class="task-body">
               <div class="task-title">${escapeHtml(task.text)}</div>${task.detail ? `<div class="task-detail">${escapeHtml(task.detail)}</div>` : ''}
-              ${target > 0 ? `
-                <div class="lt-progress-wrap">
-                  <div class="lt-progress-track"><div class="lt-progress-fill" style="width:${pct}%"></div></div>
-                  <span class="lt-progress-label">${curVal} / ${target}${unit} (${pct}%)</span>
-                </div>
-              ` : ''}
+              ${goalBarHtml(goal)}
               <div class="task-meta"><span class="status-tag">${noteHtml}</span></div>
               ${latestLog && latestLog.note ? `<div class="lt-note-preview">${escapeHtml(latestLog.note)}</div>` : ''}
             </div>
@@ -375,9 +368,9 @@ function render() {
           const logBtn = document.createElement('button');
           logBtn.type = 'button';
           logBtn.className = 'log-open-btn is-orange';
-          logBtn.textContent = done ? '詳細' : getQuickLogLabel(task);
-          if (!done) logBtn.setAttribute('aria-label', `${task.text}を${getQuickLogLabel(task)}記録する`);
-          logBtn.onclick = done ? () => openLogModal(task.id) : () => quickLog(task.id, card);
+          logBtn.textContent = done ? '詳細' : '記録';
+          logBtn.setAttribute('aria-label', `${task.text}を${done ? '見る' : '記録する'}`);
+          logBtn.onclick = () => openLogModal(task.id);
           card.appendChild(logBtn);
         } else {
           card.className = 'task-card'
@@ -449,4 +442,13 @@ function toggleAllCollapse() {
   });
   saveState();
   render();
+}
+
+// 週1・長期カードの進み具合バー（全体の目標があるときだけ）
+function goalBarHtml(goal) {
+  if (!goal) return '';
+  return `<div class="lt-progress-wrap">
+      <div class="lt-progress-track"><div class="lt-progress-fill" style="width:${goal.pct}%"></div></div>
+      <span class="lt-progress-label">${goal.current}/${goal.amount}${escapeHtml(goal.unit)}</span>
+    </div>`;
 }

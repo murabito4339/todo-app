@@ -80,6 +80,12 @@ function parseGoalsMd(mdText) {
     const detailMatch = rawLine.match(/^\s{2,}[-*]\s+(?!\[[ xX]\]\s)(.+)$/);
     if (detailMatch && lastTask) {
       const text = detailMatch[1].trim();
+      // 「目標: 300ページ」は全体の目標（説明には出さない）
+      const goalMatch = text.match(/^目標\s*[:：]\s*(\d+)\s*(.*)$/);
+      if (goalMatch) {
+        lastTask.goal = { amount: parseInt(goalMatch[1], 10), unit: goalMatch[2].trim() };
+        return;
+      }
       lastTask.detail = lastTask.detail ? `${lastTask.detail} / ${text}` : text;
       return;
     }

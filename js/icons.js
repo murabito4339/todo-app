@@ -307,6 +307,10 @@ const SVG_PATHS = {
 
   chevronDown: `<svg viewBox="0 0 20 20" fill="none">
     <path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+
+  close: `<svg viewBox="0 0 20 20" fill="none">
+    <path d="M5.5 5.5L14.5 14.5M14.5 5.5L5.5 14.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
   </svg>`
 };
 
