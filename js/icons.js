@@ -320,61 +320,83 @@ function getIcon(name, extraClass = '') {
    差し替えたい場合はこの関数の戻り値（SVG文字列）だけ変えればOK。
    mood: 'happy' | 'cheer' | 'relieved' | 'wow'
    ============================== */
-function getMascotSvg(mood = 'happy') {
-  const body = '#FF9600', bodyDark = '#CC7800', belly = '#FFC800', tip = '#FF4B4B';
-  const armsDown = `
-    <ellipse cx="22" cy="86" rx="9" ry="13" transform="rotate(25 22 86)" fill="${body}" stroke="${bodyDark}" stroke-width="3"/>
-    <ellipse cx="98" cy="86" rx="9" ry="13" transform="rotate(-25 98 86)" fill="${body}" stroke="${bodyDark}" stroke-width="3"/>`;
-  const armsUp = `
-    <g class="mascot-arm-l"><ellipse cx="18" cy="56" rx="9" ry="14" transform="rotate(-30 18 56)" fill="${body}" stroke="${bodyDark}" stroke-width="3"/></g>
-    <g class="mascot-arm-r"><ellipse cx="102" cy="56" rx="9" ry="14" transform="rotate(30 102 56)" fill="${body}" stroke="${bodyDark}" stroke-width="3"/></g>`;
-  const eyesOpen = `
-    <ellipse cx="46" cy="70" rx="9" ry="11" fill="#FFFFFF"/>
-    <ellipse cx="74" cy="70" rx="9" ry="11" fill="#FFFFFF"/>
-    <circle cx="48" cy="72" r="5.5" fill="#3C3C3C"/>
-    <circle cx="76" cy="72" r="5.5" fill="#3C3C3C"/>
-    <circle cx="50" cy="69" r="2" fill="#FFFFFF"/>
-    <circle cx="78" cy="69" r="2" fill="#FFFFFF"/>`;
-  const eyesHappy = `
-    <path d="M38 72C41 64 51 64 54 72" stroke="#3C3C3C" stroke-width="4.5" stroke-linecap="round" fill="none"/>
-    <path d="M66 72C69 64 79 64 82 72" stroke="#3C3C3C" stroke-width="4.5" stroke-linecap="round" fill="none"/>`;
-  const eyesRelieved = `
-    <path d="M38 70C41 75 51 75 54 70" stroke="#3C3C3C" stroke-width="4.5" stroke-linecap="round" fill="none"/>
-    <path d="M66 70C69 75 79 75 82 70" stroke="#3C3C3C" stroke-width="4.5" stroke-linecap="round" fill="none"/>
-    <path d="M88 52C92 56 92 60 88 62C84 60 84 56 88 52Z" fill="#7CE0FF"/>`;
-  const mouthSmile = `<path d="M52 84C56 92 64 92 68 84Z" fill="#B91C1C" stroke="#3C3C3C" stroke-width="3" stroke-linejoin="round"/>`;
-  const mouthBig = `<path d="M50 82C52 96 68 96 70 82Z" fill="#B91C1C" stroke="#3C3C3C" stroke-width="3" stroke-linejoin="round"/><path d="M54 89C58 86 62 86 66 89C64 93 56 93 54 89Z" fill="#FF8A8A"/>`;
-  const mouthWow = `<ellipse cx="60" cy="88" rx="6" ry="7" fill="#B91C1C" stroke="#3C3C3C" stroke-width="3"/>`;
-  const mouthSoft = `<path d="M53 86C57 90 63 90 67 86" stroke="#3C3C3C" stroke-width="3.5" stroke-linecap="round" fill="none"/>`;
 
-  const parts = {
-    happy:    { arms: armsDown, eyes: eyesHappy,    mouth: mouthSmile },
-    cheer:    { arms: armsUp,   eyes: eyesHappy,    mouth: mouthBig },
-    relieved: { arms: armsDown, eyes: eyesRelieved, mouth: mouthSoft },
-    wow:      { arms: armsUp,   eyes: eyesOpen,     mouth: mouthWow }
-  }[mood] || {};
+/* マスコット「ホムラ」：毎日の努力を薪にして育つ焚き火の子。負けず嫌いで少しせっかち、根は面倒見がいい。
+
+   デザインの決めごと（AIっぽい「平均的なかわいさ」を避けるため）
+   - 体そのものが炎：下が重く平たいしずく型で、上は右へたなびく。全体が少し右に傾いている
+   - 頭の炎は大・中・小（高さ ≈ 1 : 0.6 : 0.35）。一番大きい炎を右に寄せ、離れた火の粉を1つ浮かべる
+   - 左右非対称：腕は左右で形も角度も違う、目の大きさも高さも少し違う、口は片側だけ上がる
+   - 線の強弱：外形は太い縁（背面に太い線を敷く paint-order="stroke"）、眉・口などの内側の線は細い
+   - 色は4色＋目口の焦げ茶：体のオレンジ / 芯の黄（根元ほど明るい内炎）/ 縁の赤橙 / 火の粉の淡黄
+   - 楕円のほっぺ・目のハイライト・楕円の影は使わない。影はピル型
+   - 表情は目と口の差し替えだけにしない。眉（炎の切れ端）・まぶた・腕・頭の炎の伸び方を一緒に変える
+   - シルエットテスト：全部を黒で塗っても 24〜32px で「炎の子」と読めること */
+function getMascotSvg(mood = 'happy') {
+  const body = '#FF8A1F', edge = '#C2410C', core = '#FFD43B', ink = '#3A1A14', spark = '#FFF0A8';
+  const out = `stroke="${edge}" stroke-width="8" stroke-linejoin="round" paint-order="stroke"`;
+
+  // 眉：炎の小さな切れ端（外側が太く、内側に向かって細くなる）。angle で感情を出す
+  const brow = (cx, cy, angle, flip = 1, s = 1) => `
+    <path transform="translate(${cx} ${cy}) rotate(${angle}) scale(${flip * s} ${s})"
+      d="M-6 1.6C-4 -2.2 2 -3.6 6.5 -1.4C3 -0.8 -1 0.4 -6 1.6Z" fill="${ink}"/>`;
+
+  // 目：縦長のピル。右（タスク一覧の側）を少し見る。左目は少し小さく低い
+  const pill = (cx, cy, rx, ry) => `<rect x="${cx - rx}" y="${cy - ry}" width="${rx * 2}" height="${ry * 2}" rx="${rx}" fill="${ink}"/>`;
+  const eyesOpen = (k = 1) => pill(55, 71, 4 * k, 6.4 * k) + pill(77, 69, 4.3 * k, 6.9 * k);
+  const eyesSmile = `
+    <path d="M50 72C52 67 58 67 60 72" stroke="${ink}" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+    <path d="M72 70C74.5 64.5 81 64.5 83 70" stroke="${ink}" stroke-width="3.4" stroke-linecap="round" fill="none"/>`;
+  const eyesSoft = `
+    <path d="M50 70C52 73.5 58 73.5 60 70" stroke="${ink}" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+    <path d="M72 68C74.5 72 81 72 83 68" stroke="${ink}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`;
+
+  // 口：左右非対称（右の口角が上がる）
+  const mouthGrin = `<path d="M59 85C62 89 69 89.5 74 82" stroke="${ink}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
+  const mouthOpen = `<path d="M57 83C59 93 70 94 75 80C70 83 63 84 57 83Z" fill="#7A1E12" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M61 88.5C64 86.5 68 86.5 70.5 88C68 91 63.5 91.5 61 88.5Z" fill="#FF7A59"/>`;
+  const mouthSmall = `<path d="M62 85.5C64.5 87.5 68 87.5 70 85" stroke="${ink}" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
+  const mouthO = `<rect x="63" y="82" width="7" height="9" rx="3.5" fill="#7A1E12" stroke="${ink}" stroke-width="2"/>`;
+
+  // 腕：左右で形を変える。上げる腕は炎の切れ端、もう片方は体に沿う小さなピル
+  const armL = (angle) => `<g class="mascot-arm-l"><rect x="15" y="80" width="11" height="19" rx="5.5" fill="${body}" ${out} transform="rotate(${angle} 26 82)"/></g>`;
+  const armRUp = `<g class="mascot-arm-r"><path d="M90 78C99 72 105 62 111 47C114 60 110 72 99 83Z" fill="${body}" ${out}/></g>`;
+  const armRDown = `<g class="mascot-arm-r"><rect x="95" y="80" width="10" height="16" rx="5" fill="${body}" ${out} transform="rotate(-28 97 82)"/></g>`;
+
+  const moods = {
+    // 眉はやや上がって左右差、口角が片側だけ上がる、炎はふつう
+    happy:    { arms: armL(18) + armRDown, brows: brow(55, 59, -8, 1) + brow(78, 56, 12, -1), eyes: eyesSmile, mouth: mouthGrin, tip: 1 },
+    // 眉が高く跳ね、目は大きく開き、右腕を突き上げ、大きい炎がのびる
+    cheer:    { arms: armL(40) + armRUp, brows: brow(55, 56, -16, 1) + brow(78, 52, 20, -1), eyes: eyesOpen(1.08), mouth: mouthOpen, tip: 1.15 },
+    // 眉の内側が下がってなだらか、半分閉じた目、炎は低く丸まる
+    relieved: { arms: armL(10) + armRDown, brows: brow(55, 60, 10, 1, 0.95) + brow(78, 58, -8, -1, 0.95), eyes: eyesSoft, mouth: mouthSmall, tip: 0.85 },
+    // 片眉だけ高く上がる、目は縦に大きく、炎は逆立つ
+    wow:      { arms: armL(48) + armRUp, brows: brow(55, 59, -4, 1) + brow(78, 49, 24, -1), eyes: eyesOpen(1.2), mouth: mouthO, tip: 1.2 }
+  };
+  const m = moods[mood] || moods.happy;
+  const t = m.tip;
 
   return `
-  <svg class="mascot-svg mood-${mood}" viewBox="0 0 120 130" fill="none">
-    <ellipse cx="60" cy="124" rx="30" ry="5" fill="rgba(0,0,0,0.12)"/>
-    ${parts.arms}
+  <svg class="mascot-svg mood-${mood}" viewBox="0 0 120 132" fill="none">
+    <rect x="30" y="126" width="62" height="4.5" rx="2.25" fill="rgba(60,30,20,0.14)"/>
     <g class="mascot-body">
-      <!-- 足 -->
-      <ellipse cx="46" cy="116" rx="10" ry="6" fill="${bodyDark}"/>
-      <ellipse cx="74" cy="116" rx="10" ry="6" fill="${bodyDark}"/>
-      <!-- 炎の頭頂（3つの火の先） -->
-      <path class="mascot-tip" d="M60 4C66 16 76 20 74 34L46 34C44 22 54 16 60 4Z" fill="${tip}"/>
-      <path class="mascot-tip" d="M34 18C40 26 46 28 46 38L30 42C27 32 30 26 34 18Z" fill="${tip}"/>
-      <path class="mascot-tip" d="M86 18C90 26 93 32 90 42L74 38C74 28 80 26 86 18Z" fill="${tip}"/>
-      <!-- 胴体 -->
-      <path d="M60 22C88 22 104 46 104 76C104 102 86 118 60 118C34 118 16 102 16 76C16 46 32 22 60 22Z" fill="${body}" stroke="${bodyDark}" stroke-width="4"/>
-      <!-- おなか -->
-      <path d="M60 80C78 80 88 92 86 104C80 112 70 115 60 115C50 115 40 112 34 104C32 92 42 80 60 80Z" fill="${belly}"/>
-      <!-- ほっぺ -->
-      <ellipse cx="34" cy="84" rx="7" ry="4.5" fill="#FF7A7A" opacity="0.75"/>
-      <ellipse cx="86" cy="84" rx="7" ry="4.5" fill="#FF7A7A" opacity="0.75"/>
-      ${parts.eyes}
-      ${parts.mouth}
+      <!-- 頭の炎（大・中・小）。体の後ろにあり、根元は体に隠れる -->
+      <g class="mascot-tip"><path transform="translate(80 54) scale(1 ${t}) translate(-80 -54)" d="M58 54C59 38 70 26 79 17C85 11 91 8 99 4C95 13 97 22 97 32C97 44 91 52 86 56Z" fill="${body}" ${out}/></g>
+      <g class="mascot-tip"><path d="M39 56C36 44 40 31 46 20C50 30 58 37 62 52Z" fill="${body}" ${out}/></g>
+      <g class="mascot-tip"><path d="M27 70C22 61 22 52 26 43C31 50 38 55 41 63Z" fill="${body}" ${out}/></g>
+      <!-- 離れた火の粉 -->
+      <path class="mascot-spark" d="M108 13C110 16 112 17 115 18C112 19 110 20 108 24C106 20 104 19 101 18C104 17 106 16 108 13Z" fill="${spark}" stroke="${edge}" stroke-width="1.6" stroke-linejoin="round"/>
+      ${m.arms}
+      <!-- 足：体から少し浮いた小さなピル（左右で大きさが少し違う） -->
+      <rect x="39" y="117" width="15" height="7" rx="3.5" fill="${body}" ${out}/>
+      <rect x="67" y="116.5" width="13" height="7" rx="3.5" fill="${body}" ${out}/>
+      <!-- 体：下が重く平たいしずく型。上は右へたなびく -->
+      <path d="M23 97C21 72 33 50 54 40C65 35 75 32 84 30C82 38 88 44 94 55C101 68 103 85 99 99C96 112 83 119 61 119C40 119 25 112 23 97Z" fill="${body}" ${out}/>
+      <!-- 芯：根元から立ちのぼる内側の炎（左に寄せる） -->
+      <path d="M32 108C28 97 33 86 42 79C42 87 47 91 52 89C50 97 55 103 61 100C65 108 61 115 54 116C44 117 36 114 32 108Z" fill="${core}"/>
+      ${m.brows}
+      ${m.eyes}
+      ${m.mouth}
     </g>
   </svg>`;
 }

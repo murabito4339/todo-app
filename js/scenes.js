@@ -203,8 +203,8 @@ function startMascotTips(parts) {
 // 腕：ばねでランダムな角度へ。間隔もばらばら（毎回同じ振り方にならない）
 function startArmWaves(parts, wrap) {
   const arms = [
-    { el: parts.armL, origin: '26px 66px', dir: -1 },
-    { el: parts.armR, origin: '94px 66px', dir: 1 }
+    { el: parts.armL, origin: '26px 82px', dir: -1 },
+    { el: parts.armR, origin: '93px 80px', dir: 1 }
   ].filter((a) => a.el);
   arms.forEach((a, i) => {
     Motion.origin(a.el, a.origin, 'view-box');
