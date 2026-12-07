@@ -1,8 +1,9 @@
-/* streak.js : ストリークの点火条件（Dailyを3つ）・弱火で記録をつなぐ・炎の色の段階・ヘッダーの炎
+/* streak.js : ストリークの点火条件（教科を3つ）・弱火で記録をつなぐ・炎の色の段階・ヘッダーの炎
 
-   - その日に Daily を STREAK_REQUIRED_DAILIES 個（Dailyがそれより少なければ全部）完了すると炎がつく。
-   - 時間がない日は「1つで記録をつなぐ」（弱火）が使える。ただし
-     目立たない文字リンク → 確認画面（大きいボタンは「やっぱりあと◯つやる」）→ 長押しでやっと確定、
+   - その日に Daily を全部終えた教科（「数学」などのタブ）が STREAK_REQUIRED_SUBJECTS 個になると炎がつく。
+     Dailyのある教科がそれより少なければ、その全部。
+   - 時間がない日は「1教科で記録をつなぐ」（弱火）が使える。ただし
+     目立たない文字リンク → 確認画面（大きいボタンは「やっぱりあと◯教科やる」）→ 長押しでやっと確定、
      と、わざと押しにくくしている。直近7日間で WEAK_SAVE_LIMIT 回まで。
      弱火の日も、あとで規定数を終えれば強火に戻る（回数も戻る）。
    - 炎の色は継続日数で変わる（FLAME_TIERS）。同じ色の中でも日数が増えるほど大きく、よく揺れる。
@@ -30,12 +31,21 @@ function getFlameEnergy(days) {
 
 /* ---------- 今日の進み具合 ---------- */
 
+// 教科ごとに Daily を全部終えたかを数える（Dailyが1つもない教科は数えない）
 function computeTodayStreakProgress(dailies) {
   const list = (dailies || []).filter(t => !t.isGroup);
-  const total = list.length;
-  const done = list.filter(t => isTaskDoneNow(t)).length;
-  const required = total === 0 ? STREAK_REQUIRED_DAILIES : Math.min(STREAK_REQUIRED_DAILIES, total);
-  todayStreakProgress = { done, required, total };
+  const bySubject = new Map();
+  list.forEach((t) => {
+    if (!bySubject.has(t.category)) bySubject.set(t.category, []);
+    bySubject.get(t.category).push(t);
+  });
+  const doneSubjects = [...bySubject.entries()]
+    .filter(([, ts]) => ts.every(t => isTaskDoneNow(t)))
+    .map(([name]) => name);
+  const total = bySubject.size;
+  const done = doneSubjects.length;
+  const required = total === 0 ? STREAK_REQUIRED_SUBJECTS : Math.min(STREAK_REQUIRED_SUBJECTS, total);
+  todayStreakProgress = { done, required, total, doneSubjects };
   return todayStreakProgress;
 }
 
@@ -64,7 +74,7 @@ function weakSavesLeft() {
 
 /* ---------- 点火 ---------- */
 
-// Dailyを完了した直後に呼ぶ。規定数に届いたら点火（または弱火から強火へ）
+// Dailyを完了した直後に呼ぶ。終えた教科が規定数に届いたら点火（または弱火から強火へ）
 function checkStreakAfterDaily(cardEl) {
   const { done, required } = todayStreakProgress;
   if (done < required) {
@@ -163,8 +173,8 @@ function renderHeaderFlame(shownStreak, force = false) {
   const pill = el.closest('.stat-pill');
   if (pill) {
     pill.title = lit
-      ? (weak ? `弱火で継続中（あと${Math.max(0, required - done)}つで強火）` : '今日の炎は点火済み')
-      : `Dailyをあと${Math.max(0, required - done)}つで今日の炎が点火`;
+      ? (weak ? `弱火で継続中（あと${Math.max(0, required - done)}教科で強火）` : '今日の炎は点火済み')
+      : `あと${Math.max(0, required - done)}教科で今日の炎が点火`;
   }
 
   const flameEl = el.querySelector('.streak-flame');
@@ -224,19 +234,22 @@ function renderStreakGoalCard() {
     sub = `${state.streak}日連続・${tier.name}`;
   } else if (lit && weak) {
     title = '弱火で記録をつないでいます';
-    sub = `あと${remain}つで強火に戻せます`;
+    sub = `あと${remain}教科で強火に戻せます`;
   } else {
-    title = remain === 1 ? 'あと1つで今日の炎が点火' : `Dailyをあと${remain}つで今日の炎が点火`;
-    sub = state.streak > 0 ? `点火すると ${days}日連続` : '最初の1日をはじめよう';
+    title = `あと${remain}教科で今日の炎が点火`;
+    sub = done === 0 ? '教科のDailyを全部終えると1つ進む' : (state.streak > 0 ? `点火すると ${days}日連続` : '最初の1日をはじめよう');
   }
+  // 終えた教科を小さく並べる
+  const doneList = (todayStreakProgress.doneSubjects || []).map((name) =>
+    `<span class="sg-subject">${getIcon(CATEGORY_ICON_MAP[name] || 'folder', 'xs')}${escapeHtml(name)}</span>`).join('');
 
-  // 「1つで記録をつなぐ」は、1つ以上やっていて、まだ点火していない日だけ。目立たない文字リンクにする
+  // 「1教科で記録をつなぐ」は、1教科以上終えていて、まだ点火していない日だけ。目立たない文字リンクにする
   const left = weakSavesLeft();
   let weakLink = '';
   if (!lit && done >= 1 && remain > 0 && state.streak > 0) {
     weakLink = left > 0
-      ? `<button type="button" class="sg-weak-link" onclick="openWeakModal()">時間がない日は… 1つで記録をつなぐ</button>`
-      : `<span class="sg-weak-link disabled">1つで記録をつなぐのは、7日間で${WEAK_SAVE_LIMIT}回まで（使い切りました）</span>`;
+      ? `<button type="button" class="sg-weak-link" onclick="openWeakModal()">時間がない日は… 1教科で記録をつなぐ</button>`
+      : `<span class="sg-weak-link disabled">1教科で記録をつなぐのは、7日間で${WEAK_SAVE_LIMIT}回まで（使い切りました）</span>`;
   }
 
   return `
@@ -245,7 +258,8 @@ function renderStreakGoalCard() {
       <div class="sg-body">
         <div class="sg-title">${title}</div>
         <div class="sg-sub">${sub}</div>
-        <div class="sg-dots" aria-label="Daily ${done} / ${required}">${dots}</div>
+        <div class="sg-dots" aria-label="教科 ${done} / ${required}">${dots}</div>
+        ${doneList ? `<div class="sg-subjects">${doneList}</div>` : ''}
       </div>
     </section>
     ${weakLink ? `<div class="sg-weak-row">${weakLink}</div>` : ''}`;
@@ -266,24 +280,24 @@ function openWeakModal() {
     <div class="weak-compare">
       <div class="weak-flame-box">
         <div class="weak-flame strong">${getFlameIcon(tier, 'xl')}</div>
-        <span>あと${remain}つ → 強火</span>
+        <span>あと${remain}教科 → 強火</span>
       </div>
       <div class="weak-flame-box dim">
         <div class="weak-flame small">${getFlameIcon(tier, 'xl')}</div>
         <span>今やめる → 弱火</span>
       </div>
     </div>
-    <h2 class="modal-heading weak-heading">今日は1つだけで記録をつなぐ？</h2>
-    <p class="modal-sub">あと<b>${remain}つ</b>で、いつもどおり強火で点火できます。どうしても時間がない日だけ使ってください。</p>
+    <h2 class="modal-heading weak-heading">今日は1教科だけで記録をつなぐ？</h2>
+    <p class="modal-sub">あと<b>${remain}教科</b>のDailyを終えれば、いつもどおり強火で点火できます。どうしても時間がない日だけ使ってください。</p>
     <ul class="weak-terms">
       <li>今日の炎は小さな<b>弱火</b>になります</li>
       <li>使えるのは7日間で${WEAK_SAVE_LIMIT}回まで（いま残り<b>${left}回</b>）</li>
-      <li>今日のうちにあと${remain}つ終えれば、強火に戻ります</li>
+      <li>今日のうちにあと${remain}教科終えれば、強火に戻ります</li>
     </ul>
-    <button type="button" class="duo-btn large-btn green" onclick="closeWeakModal()">やっぱり あと${remain}つやる</button>
+    <button type="button" class="duo-btn large-btn green" onclick="closeWeakModal()">やっぱり あと${remain}教科やる</button>
     <button type="button" class="weak-hold-btn" id="weak-hold-btn">
       <span class="weak-hold-fill" id="weak-hold-fill"></span>
-      <span class="weak-hold-label" id="weak-hold-label">長押しで 1つで記録をつなぐ</span>
+      <span class="weak-hold-label" id="weak-hold-label">長押しで 1教科で記録をつなぐ</span>
     </button>`;
   bindWeakHold(document.getElementById('weak-hold-btn'));
   openModalEl('weak-modal');
@@ -350,7 +364,7 @@ function cancelWeakHold() {
   const fill = document.getElementById('weak-hold-fill');
   const label = document.getElementById('weak-hold-label');
   if (fill) fill.style.transform = 'scaleX(0)';
-  if (label) label.textContent = '長押しで 1つで記録をつなぐ';
+  if (label) label.textContent = '長押しで 1教科で記録をつなぐ';
 }
 
 function confirmWeakSave() {

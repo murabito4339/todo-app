@@ -79,7 +79,7 @@ function renderHomeView(tasks) {
     <section class="home-card">
       <div class="home-card-header">
         <div class="home-card-title">${getIcon('flame', 'md')}<span>学習ストリーク</span></div>
-        <span class="home-card-sub">Dailyを${STREAK_REQUIRED_DAILIES}つで連続記録+1</span>
+        <span class="home-card-sub">${STREAK_REQUIRED_SUBJECTS}教科のDailyを終えると連続記録+1</span>
       </div>
       <div class="home-stats-grid">
         <div class="home-stat-box accent-orange">
