@@ -218,7 +218,7 @@
 }
 .memo-item:active { opacity: 0.78; }
 
-.pickup-info { flex: 1; min-width: 0; }
+.pickup-info { flex: 1; min-width: 0; cursor: pointer; }
 .pickup-meta {
   display: flex;
   align-items: center;

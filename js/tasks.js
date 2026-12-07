@@ -159,21 +159,25 @@ function onToggleTask(task, isTodayEvent, cardEl) {
 
 // 教科のDailyコンプリート：画面上部に小さく知らせ、Gemをヘッダーへ飛ばす
 function giveSubjectDailyBonus(category, cardEl) {
-  const amount = SUBJECT_DAILY_GEMS;
+  const icon = CATEGORY_ICON_MAP[category] || 'folder';
+  giveToastGems(getIcon(icon, 'md'), `<b>${escapeHtml(category)}</b> 今日の分 完了`, SUBJECT_DAILY_GEMS, cardEl);
+}
+
+// 宝箱を開くほどではないご褒美：上に小さく知らせて、ジェムをヘッダーへ飛ばす
+function giveToastGems(iconHtml, textHtml, amount, cardEl) {
   const before = state.gems;
   state.gems += amount;
   saveState();
 
   const toast = document.getElementById('subject-toast');
   if (toast) {
-    const icon = CATEGORY_ICON_MAP[category] || 'folder';
-    toast.innerHTML = `${getIcon(icon, 'md')}<span class="subject-toast-text"><b>${escapeHtml(category)}</b> 今日の分 完了</span>`
+    toast.innerHTML = `${iconHtml}<span class="subject-toast-text">${textHtml}</span>`
       + `<span class="subject-toast-gem">${getIcon('gem', 'sm')}+${amount}</span>`;
     toast.classList.remove('show');
     void toast.offsetWidth;
     toast.classList.add('show');
-    clearTimeout(giveSubjectDailyBonus.timer);
-    giveSubjectDailyBonus.timer = setTimeout(() => toast.classList.remove('show'), 2600);
+    clearTimeout(giveToastGems.timer);
+    giveToastGems.timer = setTimeout(() => toast.classList.remove('show'), 2600);
   }
   playSound('chime');
   haptic([20, 40, 20]);
@@ -193,12 +197,14 @@ function giveSubjectDailyBonus(category, cardEl) {
 let undoSnackbarTimer = null;
 let undoContext = null;
 
-function showUndoSnackbar(task, prevRecord) {
+// opts.label: 先頭の文言（既定「完了」）／ opts.extra: 「元に戻す」の前に置くボタンのHTML
+function showUndoSnackbar(task, prevRecord, opts = {}) {
   const el = document.getElementById('undo-snackbar');
   if (!el) return;
   undoContext = { taskId: task.id, prevRecord, date: getTodayStr() };
   el.innerHTML = `
-    <span class="snackbar-text">${getIcon('checkCircle', 'sm')}<span>完了：${escapeHtml(task.text)}</span></span>
+    <span class="snackbar-text">${getIcon('checkCircle', 'sm')}<span>${opts.label || '完了'}：${escapeHtml(task.text)}</span></span>
+    ${opts.extra || ''}
     <button type="button" class="snackbar-action" onclick="undoLastToggle()">元に戻す</button>
   `;
   el.classList.add('show');
@@ -217,8 +223,11 @@ function hideUndoSnackbar() {
 function undoLastToggle() {
   if (!undoContext) return;
   const { taskId, prevRecord, date } = undoContext;
+  // 今日のご褒美を受け取った印は残す（取り消して押し直しても二重にもらえない）
+  const rewardDate = state.tasks[taskId] && state.tasks[taskId].lastLogRewardDate;
   if (prevRecord) state.tasks[taskId] = prevRecord;
   else delete state.tasks[taskId];
+  if (rewardDate) state.tasks[taskId] = { ...(state.tasks[taskId] || {}), lastLogRewardDate: rewardDate };
   // 宝箱やストリークはすでに受け取った扱いのまま、活動ログの回数だけ戻す
   if (date === getTodayStr()) {
     recordActivity(date, -1, 0, false);
