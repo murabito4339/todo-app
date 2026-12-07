@@ -97,18 +97,18 @@ function rollNumberHtml(from, to) {
 }
 
 function streakMessage(n) {
-  if (n === 1) return `最初の1日を達成！明日も${STREAK_REQUIRED_SUBJECTS}教科のDailyを終えて記録をのばそう。`;
-  if (n < 7) return `あと${7 - n}日で1週間連続！この調子でいこう。`;
-  if (n < 30) return `いい流れ！あと${30 - n}日で30日連続です。`;
-  return '素晴らしい継続力！明日も火を絶やさないように。';
+  if (n === 1) return '1日目。明日もやれば2日連続。';
+  const next = FLAME_TIERS.find(t => t.min > n);
+  if (next) return `あと${next.min - n}日で${next.name}。`;
+  return `${n}日目。`;
 }
 
 function weakStreakMessage() {
   const { done, required } = todayStreakProgress;
   const remain = Math.max(0, required - done);
   return remain > 0
-    ? `今日は弱火で記録をつなぎました。あと${remain}教科終えれば、今日のうちに強火に戻せます。`
-    : '今日は弱火で記録をつなぎました。明日はしっかり燃やそう。';
+    ? `今日中にあと${remain}教科やれば強火に戻る。`
+    : `明日は${required}教科で強火に。`;
 }
 
 function showCelebrateScreen(step) {
@@ -119,7 +119,7 @@ function showCelebrateScreen(step) {
   const btn = document.getElementById('celebrate-btn');
   modal.className = 'celebrate-screen';
   btn.className = 'duo-btn large-btn orange';
-  btn.textContent = 'つづける';
+  btn.textContent = 'OK';
   btn.classList.add('btn-wait');
   const $ = (sel) => body.querySelector(sel);
 
@@ -131,14 +131,14 @@ function showCelebrateScreen(step) {
     const tierUp = !!step.tierUp && !weak;
     modal.classList.add('theme-streak', `flame-${(tierUp ? prevTier : tier).key}`);
     if (weak) modal.classList.add('is-weak');
-    const labelTitle = weak ? '日連続（弱火）' : '日連続記録！';
+    const labelTitle = weak ? '日連続（弱火）' : '日連続';
     body.innerHTML = `
       <div class="cel-flame-stage" id="cel-flame-stage">
         <div class="cel-flame cel-flame-off">${getBigFlameSvg(false)}</div>
         <div class="cel-flame cel-flame-on">${getBigFlameSvg(true, tierUp ? prevTier : tier)}</div>
         ${tierUp ? `<div class="cel-flame cel-flame-up">${getBigFlameSvg(true, tier)}</div>` : ''}
       </div>
-      ${tierUp ? `<div class="cel-tier-chip" id="cel-tier-chip" style="--tier-color:${tier.outer}">${getFlameIcon(tier, 'sm')}<span>炎が<b>${tier.name}</b>になった！</span></div>` : ''}
+      ${tierUp ? `<div class="cel-tier-chip" id="cel-tier-chip" style="--tier-color:${tier.outer}">${getFlameIcon(tier, 'sm')}<span><b>${tier.name}</b>になった</span></div>` : ''}
       <div class="cel-streak-num" style="color:${weak ? 'var(--duo-orange-ink)' : tier.ink}">${rollNumberHtml(step.from, step.to)}</div>
       <div class="cel-streak-label">${labelTitle}</div>
       <div class="week-card">${buildWeekRowHtml([], true)}</div>
@@ -211,10 +211,10 @@ function showCelebrateScreen(step) {
       <div class="sunburst-bg cel-sunburst"></div>
       <div class="cel-mascot">${getMascotSvg('cheer')}</div>
       <div class="cel-milestone-badge"><span>${step.days}</span><small>日</small></div>
-      <h2 class="cel-title">${step.days}日連続達成！</h2>
-      <p class="cel-msg">節目のボーナスをどうぞ。ここまで積み上げた自分をほめよう！</p>
+      <h2 class="cel-title">${step.days}日連続！</h2>
+      <p class="cel-msg">${step.days}日目のボーナス</p>
       <div class="reward-counter-pill cel-gem-pill" id="cel-gem-pill">${getIcon('gem')}<span class="plus-sign">+</span><span>${step.gems}</span></div>`;
-    btn.textContent = 'うけとる';
+    btn.textContent = '受け取る';
     btn.classList.replace('orange', 'green');
     openModalEl('celebrate-modal');
 
@@ -260,12 +260,12 @@ function showCelebrateScreen(step) {
     body.innerHTML = `
       <div class="sunburst-bg cel-sunburst"></div>
       <div class="cel-trophy" id="cel-trophy">${getIcon('trophy', 'xl')}</div>
-      <h2 class="cel-title perfect">Daily パーフェクト！</h2>
-      <div class="perfect-count"><b>${step.count}</b> / ${step.count} 完了</div>
+      <h2 class="cel-title perfect">毎日タスク 全部完了！</h2>
+      <div class="perfect-count"><b>${step.count}</b>/${step.count}</div>
       <div class="perfect-chips">${chips}</div>
-      <p class="cel-msg">今日のDailyを全部やり切りました。<br>この積み重ねが一番の力になります。</p>
+      <p class="cel-msg">今日の分はこれで終わり。おつかれ。</p>
       <div class="cel-mascot cel-mascot-small">${getMascotSvg('cheer')}</div>`;
-    btn.textContent = 'やった！';
+    btn.textContent = 'OK';
     btn.classList.replace('orange', 'green');
     openModalEl('celebrate-modal');
 
@@ -320,15 +320,15 @@ function showCelebrateScreen(step) {
 
   } else if (step.type === 'freezeUsed') {
     modal.classList.add('theme-ice');
-    const daysText = step.used > 1 ? `${step.used}日分のお休み` : '昨日のお休み';
+    const daysText = step.used > 1 ? `やれなかった${step.used}日分` : '昨日';
     body.innerHTML = `
       <div class="cel-shield-stage" id="cel-shield-stage">${getBigShieldSvg()}</div>
-      <h2 class="cel-title ice">Streak Freezeが<br>記録を守りました！</h2>
-      <p class="cel-msg">${daysText}をカバーしたので、<b>${step.streak}日</b>の連続記録はそのままです。</p>
+      <h2 class="cel-title ice">休み券で連続記録をキープ</h2>
+      <p class="cel-msg">${daysText}に休み券を${step.used}枚使った。<b>${step.streak}日連続</b>のまま。</p>
       <div class="week-card ice">${buildWeekRowHtml(step.dates)}</div>
-      <div class="freeze-left">残りのStreak Freeze：${rollNumberHtml(step.before, step.after)}個</div>
+      <div class="freeze-left">残りの休み券：${rollNumberHtml(step.before, step.after)}枚</div>
       <div class="cel-mascot cel-mascot-small">${getMascotSvg('relieved')}</div>`;
-    btn.textContent = 'よかった！';
+    btn.textContent = 'OK';
     btn.classList.replace('orange', 'blue');
     displayFreezeOverride = step.before;
     updateHeaderStats();
@@ -370,9 +370,9 @@ function showCelebrateScreen(step) {
     modal.classList.add('theme-ice');
     body.innerHTML = `
       <div class="cel-shield-stage" id="cel-shield-stage">${getBigShieldSvg()}</div>
-      <h2 class="cel-title ice">Streak Freezeを装備！</h2>
-      <p class="cel-msg">Dailyができなかった日があっても、1日分だけ連続記録を守ってくれます。</p>
-      <div class="freeze-left">保有数：${rollNumberHtml(step.before, step.after)}個</div>`;
+      <h2 class="cel-title ice">休み券を買った</h2>
+      <p class="cel-msg">やれなかった日に自動で使われ、その日も連続扱いになる。</p>
+      <div class="freeze-left">持っている数：${rollNumberHtml(step.before, step.after)}枚</div>`;
     btn.textContent = 'OK';
     btn.classList.replace('orange', 'blue');
     openModalEl('celebrate-modal');

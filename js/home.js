@@ -69,8 +69,8 @@ function renderHomeView(tasks) {
   }
 
   const selEntry = logMap[selectedContribDate] || { count: 0, dailyDone: false, notes: 0 };
-  const selDetailText = `${selectedContribDate} : ${selEntry.count || 0} アクション`
-    + (selEntry.perfect ? '・Dailyパーフェクト' : (selEntry.dailyDone ? '・ストリーク達成' : ''))
+  const selDetailText = `${fmtDateJa(selectedContribDate)} ${selEntry.count || 0}件`
+    + (selEntry.perfect ? '・毎日タスク全部完了' : (selEntry.dailyDone ? '・連続記録+1' : ''))
     + (selEntry.notes ? `・メモ ${selEntry.notes}件` : '');
 
   homeEl.innerHTML = `
@@ -78,36 +78,35 @@ function renderHomeView(tasks) {
 
     <section class="home-card">
       <div class="home-card-header">
-        <div class="home-card-title">${getIcon('flame', 'md')}<span>学習ストリーク</span></div>
-        <span class="home-card-sub">${STREAK_REQUIRED_SUBJECTS}教科のDailyを終えると連続記録+1</span>
+        <div class="home-card-title">${getIcon('flame', 'md')}<span>連続記録</span></div>
       </div>
       <div class="home-stats-grid">
         <div class="home-stat-box accent-orange">
           ${state.streak > 0 ? getFlameIcon(getFlameTier(state.streak), 'lg') : getIcon('flameOff', 'lg')}
           <div>
-            <div class="home-stat-val">${state.streak} 日</div>
-            <div class="home-stat-lbl">現在のストリーク</div>
+            <div class="home-stat-val">${state.streak}日</div>
+            <div class="home-stat-lbl">連続中</div>
           </div>
         </div>
         <div class="home-stat-box">
           ${getIcon('crown', 'lg')}
           <div>
-            <div class="home-stat-val">${Math.max(state.bestStreak || 0, state.streak || 0)} 日</div>
-            <div class="home-stat-lbl">自己ベスト記録</div>
+            <div class="home-stat-val">${Math.max(state.bestStreak || 0, state.streak || 0)}日</div>
+            <div class="home-stat-lbl">最長</div>
           </div>
         </div>
         <div class="home-stat-box accent-green">
           ${getIcon('calendar', 'lg')}
           <div>
-            <div class="home-stat-val">${activeDays} 日</div>
-            <div class="home-stat-lbl">累計アクティブ日</div>
+            <div class="home-stat-val">${activeDays}日</div>
+            <div class="home-stat-lbl">勉強した日</div>
           </div>
         </div>
         <div class="home-stat-box">
           ${getIcon('chart', 'lg')}
           <div>
-            <div class="home-stat-val">${recent7Actions} 回</div>
-            <div class="home-stat-lbl">直近7日のアクション</div>
+            <div class="home-stat-val">${recent7Actions}件</div>
+            <div class="home-stat-lbl">この7日</div>
           </div>
         </div>
       </div>
@@ -115,8 +114,8 @@ function renderHomeView(tasks) {
 
     <section class="home-card">
       <div class="home-card-header">
-        <div class="home-card-title">${getIcon('sprout', 'md')}<span>学習アクティビティ</span></div>
-        <span class="home-card-sub">過去20週間</span>
+        <div class="home-card-title">${getIcon('sprout', 'md')}<span>勉強カレンダー</span></div>
+        <span class="home-card-sub">20週</span>
       </div>
       <div class="contrib-scroll" id="contrib-scroll">
         <div class="contrib-graph">
@@ -145,16 +144,15 @@ function renderHomeView(tasks) {
 
     <section class="home-card">
       <div class="home-card-header">
-        <div class="home-card-title">${getIcon('sparkles', 'md')}<span>そろそろ触れたい週1・中長期</span></div>
-        <span class="home-card-sub">経過日数順</span>
+        <div class="home-card-title">${getIcon('sparkles', 'md')}<span>しばらくやっていないタスク</span></div>
+        <span class="home-card-sub">放置が長い順</span>
       </div>
       <div class="pickup-list" id="home-pickup-list"></div>
     </section>
 
     <section class="home-card">
       <div class="home-card-header">
-        <div class="home-card-title">${getIcon('notebook', 'md')}<span>最近の学習メモ</span></div>
-        <span class="home-card-sub">最新5件</span>
+        <div class="home-card-title">${getIcon('notebook', 'md')}<span>最近のメモ</span></div>
       </div>
       <div class="memo-feed" id="home-memo-feed"></div>
     </section>
@@ -182,13 +180,13 @@ function renderHomeView(tasks) {
     .slice(0, 4);
 
   if (candidates.length === 0) {
-    pickupEl.innerHTML = `<div class="home-card-sub">今すぐ再開が必要な週1・中長期目標はありません！</div>`;
+    pickupEl.innerHTML = `<div class="home-card-sub">しばらく放置しているタスクはありません</div>`;
   } else {
     candidates.forEach(({ task, days }) => {
       const row = document.createElement('div');
       row.className = 'pickup-item';
-      const daysText = days >= 999 ? '未着手' : (days === 0 ? '今日更新' : `${days}日経過`);
-      const pLabel = task.priority === 2 ? '週1' : '中長期';
+      const daysText = days >= 999 ? '未着手' : (days === 0 ? '今日やった' : `${days}日前`);
+      const pLabel = task.priority === 2 ? '週1' : '長期';
       row.innerHTML = `
         <div class="pickup-info">
           <div class="pickup-meta"><span>${escapeHtml(task.category)}</span><span>•</span><span>${pLabel}</span><span>•</span><span>${daysText}</span></div>
@@ -198,7 +196,7 @@ function renderHomeView(tasks) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'duo-btn small-btn blue';
-      btn.textContent = '記録';
+      btn.textContent = 'メモする';
       btn.onclick = () => openLogModal(task.id);
       row.appendChild(btn);
       pickupEl.appendChild(row);
@@ -223,7 +221,7 @@ function renderHomeView(tasks) {
   });
   const topMemos = allMemos.slice(0, 5);
   if (topMemos.length === 0) {
-    memoFeedEl.innerHTML = `<div class="home-card-sub">週1・中長期タスクの「記録」から一言メモを残すと、ここに振り返りが並びます。</div>`;
+    memoFeedEl.innerHTML = `<div class="home-card-sub">メモはまだありません。週1・長期タスクの「メモする」から書けます</div>`;
   } else {
     topMemos.forEach(({ task, log }) => {
       const rec = state.tasks[task.id] || {};
@@ -236,7 +234,7 @@ function renderHomeView(tasks) {
           <span>${escapeHtml(task.category)} / ${escapeHtml(task.text)}</span>
           <span>${escapeHtml(log.date)}${escapeHtml(deltaStr)}</span>
         </div>
-        <div class="memo-text">${escapeHtml(log.note || '進捗を記録しました')}</div>
+        <div class="memo-text">${escapeHtml(log.note || '（メモなし）')}</div>
       `;
       item.onclick = () => openLogModal(task.id);
       memoFeedEl.appendChild(item);
@@ -253,8 +251,8 @@ function selectContribDate(dateStr) {
   const entry = (state.activityLog || {})[dateStr] || { count: 0, dailyDone: false, notes: 0 };
   const detailEl = document.getElementById('contrib-detail');
   if (detailEl) {
-    detailEl.textContent = `${dateStr} : ${entry.count || 0} アクション`
-      + (entry.perfect ? '・Dailyパーフェクト' : (entry.dailyDone ? '・ストリーク達成' : ''))
+    detailEl.textContent = `${fmtDateJa(dateStr)} ${entry.count || 0}件`
+      + (entry.perfect ? '・毎日タスク全部完了' : (entry.dailyDone ? '・連続記録+1' : ''))
       + (entry.notes ? `・メモ ${entry.notes}件` : '');
   }
 }
@@ -289,8 +287,8 @@ function renderHomeEvents(tasks) {
 
   box.innerHTML = `
     <div class="home-card-header">
-      <div class="home-card-title">${getIcon(todays.length ? 'bolt' : 'trophy', 'md')}<span>イベント</span></div>
-      <button type="button" class="duo-btn small-btn gray btn-with-icon" onclick="openScheduleModal()">${getIcon('calendar', 'sm')}<span>予定</span></button>
+      <div class="home-card-title">${getIcon(todays.length ? 'bolt' : 'trophy', 'md')}<span>コンテスト</span></div>
+      <button type="button" class="duo-btn small-btn gray btn-with-icon" onclick="openScheduleModal()">${getIcon('calendar', 'sm')}<span>日付を設定</span></button>
     </div>
     <div class="home-event-list" id="home-event-list"></div>
   `;
@@ -306,7 +304,7 @@ function renderHomeEvents(tasks) {
       <span class="check-btn" aria-hidden="true">${done ? getIcon('check', 'sm') : ''}</span>
       <span class="home-event-main">
         <span class="home-event-name">${escapeHtml(task.text)}</span>
-        <span class="home-event-when is-today">${getIcon('bolt', 'xs')}${done ? '参加済み' : '本日開催！'}</span>
+        <span class="home-event-when is-today">${getIcon('bolt', 'xs')}${done ? '参加済み' : '今日'}</span>
       </span>`;
     row.onclick = () => onToggleTask(task, true, row);
     list.appendChild(row);
@@ -315,8 +313,8 @@ function renderHomeEvents(tasks) {
   others.forEach(({ task, date }) => {
     const d = date ? diffDays(todayStr, date) : -1;
     const when = date
-      ? `次回 ${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}（${d === 1 ? '明日' : `あと${d}日`}）`
-      : '予定日が未設定';
+      ? `${d === 1 ? '明日' : `あと${d}日`}・${fmtDateJa(date)}`
+      : '日付未設定';
     const row = document.createElement('div');
     row.className = 'home-event-row' + (d > 0 && d <= 3 ? ' soon' : '');
     row.innerHTML = `

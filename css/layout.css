@@ -8,6 +8,7 @@ main {
 }
 
 /* 目標バナー（主張を抑えたクリーンなスタイル） */
+.goal-banner[hidden] { display: none; }
 .goal-banner {
   background: #F3FDE8;
   color: #367A02;

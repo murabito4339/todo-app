@@ -92,7 +92,7 @@ function renderSettingsModal() {
 }
 function buyStreakFreeze() {
   if (state.gems < FREEZE_COST) {
-    alert(`Gemが足りません（あと ${FREEZE_COST - state.gems} 必要です）`);
+    alert(`ジェムが足りません（あと${FREEZE_COST - state.gems}）`);
     return;
   }
   state.gems -= FREEZE_COST;

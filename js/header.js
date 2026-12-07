@@ -16,7 +16,7 @@ function initStaticIcons() {
   document.getElementById('shop-gem-icon').innerHTML = getIcon('gem', 'sm');
   document.getElementById('export-backup-btn').innerHTML = `${getIcon('download', 'sm')}<span>JSONエクスポート</span>`;
   document.getElementById('import-backup-btn').innerHTML = `${getIcon('upload', 'sm')}<span>JSONインポート</span>`;
-  document.getElementById('collapse-all-btn').innerHTML = `${getIcon('folder', 'sm')} <span>すべて開閉</span>`;
+  document.getElementById('collapse-all-btn').innerHTML = `${getIcon('folder', 'sm')} <span>全部ひらく</span>`;
 }
 
 function updateHeaderStats(forceFlame = false) {

@@ -53,7 +53,7 @@ function dismissPendingRemoteMd() {
 
 function parseGoalsMd(mdText) {
   const lines = mdText.split('\n');
-  let bannerText = '目標に向かって進もう！';
+  let bannerText = '';
   let currentCategory = 'その他';
   let lastParentPriority = 0;
   let lastParentBody = '';

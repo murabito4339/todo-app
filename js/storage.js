@@ -168,7 +168,7 @@ function backfillDoneLog() {
 // 設定画面の「すべての記録をリセット」：ストリーク・Gem・各タスクの進捗を消す（表示や予定などの設定は残す）
 function resetAllProgress() {
   const ok = confirm(
-    'ストリーク・自己ベスト・Streak Freeze・Gem・活動ログ・教科ごとの記録・各タスクの進捗とメモをすべて削除します。\n'
+    '連続記録・最長・休み券・ジェム・活動ログ・教科ごとの記録・各タスクの進み具合とメモを全部消します。\n'
     + 'この操作は元に戻せません。必要なら先に「JSONエクスポート」でバックアップしてください。\n\n'
     + '本当にリセットしますか？'
   );
@@ -195,7 +195,7 @@ function resetAllProgress() {
   updateHeaderStats();
   renderSettingsModal();
   render();
-  alert('すべての記録をリセットしました。');
+  alert('全部リセットしました');
 }
 
 function saveState() {
@@ -242,7 +242,7 @@ function importBackupData(event) {
       updateHeaderStats();
       renderSettingsModal();
       render();
-      alert('バックアップを復元しました！');
+      alert('バックアップを復元しました');
     } catch (e) {
       alert('バックアップファイルの読み込みに失敗しました。正しいJSONファイルか確認してください。');
     }

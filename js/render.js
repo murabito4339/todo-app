@@ -18,9 +18,9 @@ function renderNavigationBar(groups) {
       total: countAll(groups.event),
       count: countRemaining(groups.event)
     },
-    { key: '0', icon: 'flame', label: 'Daily', theme: 'p-0', total: countAll(groups[0]), count: countRemaining(groups[0]) },
+    { key: '0', icon: 'flame', label: '毎日', theme: 'p-0', total: countAll(groups[0]), count: countRemaining(groups[0]) },
     { key: '2', icon: 'week', label: '週1', theme: 'p-2', total: countAll(groups[2]), count: countRemaining(groups[2]) },
-    { key: '3', icon: 'mountain', label: '中長期', theme: 'p-3', total: countAll(groups[3]), count: countRemaining(groups[3]) }
+    { key: '3', icon: 'mountain', label: '長期', theme: 'p-3', total: countAll(groups[3]), count: countRemaining(groups[3]) }
   ];
 
   nav.innerHTML = '';
@@ -51,7 +51,12 @@ function renderNavigationBar(groups) {
 
   const hideBtn = document.getElementById('hide-done-btn');
   hideBtn.classList.toggle('active', state.hideCompleted);
-  hideBtn.innerHTML = `${getIcon('eye', 'sm')} <span>${state.hideCompleted ? '完了済みを非表示中' : '完了済みを隠す'}</span>`;
+  const collapseBtn = document.getElementById('collapse-all-btn');
+  if (collapseBtn) {
+    const anyOpen = (currentVisibleCatKeys || []).some(k => state.expanded[k]);
+    collapseBtn.innerHTML = `${getIcon('folder', 'sm')} <span>${anyOpen ? '全部たたむ' : '全部ひらく'}</span>`;
+  }
+  hideBtn.innerHTML = `${getIcon('eye', 'sm')} <span>${state.hideCompleted ? '完了を表示' : '完了を隠す'}</span>`;
 }
 
 function renderMdUpdateBanner() {
@@ -78,7 +83,9 @@ function renderMdUpdateBanner() {
 function render() {
   lastRenderedDate = getTodayStr();
   const { bannerText, tasks } = parseGoalsMd(currentMdText);
-  document.getElementById('goal-banner').innerHTML = `${getIcon('target', 'lg')} <span>${escapeHtml(bannerText)}</span>`;
+  const banner = document.getElementById('goal-banner');
+  banner.hidden = !bannerText;
+  banner.innerHTML = `${getIcon('target', 'lg')} <span>${escapeHtml(bannerText)}</span>`;
 
   const groups = { event: [], 0: [], 1: [], 2: [], 3: [], 4: [] };
   tasks.forEach(t => {
@@ -92,7 +99,7 @@ function render() {
   const dailyDone = groups[0].filter(t => !t.isGroup && isTaskDoneNow(t)).length;
   const percent = dailyTotal === 0 ? 0 : Math.round((dailyDone / dailyTotal) * 100);
   document.getElementById('daily-progress-fill').style.width = `${percent}%`;
-  document.getElementById('daily-progress-text').textContent = `Daily ${dailyDone}/${dailyTotal}`;
+  document.getElementById('daily-progress-text').textContent = `今日 ${dailyDone}/${dailyTotal}`;
 
   renderNavigationBar(groups);
 
@@ -105,9 +112,9 @@ function render() {
       <button type="button" class="today-event-alert" onclick="jumpToEventsTab()">
         <span class="today-event-alert-left">
           ${getIcon('bolt', 'sm')}
-          <span>本日開催: ${names}</span>
+          <span>今日のコンテスト: ${names}</span>
         </span>
-        <span class="today-event-alert-cta">確認 →</span>
+        <span class="today-event-alert-cta">見る</span>
       </button>
     `;
   } else {
@@ -148,11 +155,11 @@ function render() {
   }
 
   const sectionDefs = [
-    { key: 'event', icon: 'bolt', title: '本日開催！特別ミッション', badge: 'TODAY', cls: 'p-event' },
-    { key: 0, icon: 'flame', title: 'Daily タスク', badge: '優先度 0', cls: 'p-0' },
-    { key: 2, icon: 'week', title: '週1タスク', badge: '優先度 2', cls: 'p-2' },
-    { key: 3, icon: 'mountain', title: '中長期目標', badge: '優先度 3', cls: 'p-3' },
-    { key: 4, icon: 'trophy', title: '定期イベント（予定日外）', badge: '優先度 4', cls: 'p-4' }
+    { key: 'event', icon: 'bolt', title: '今日のコンテスト', badge: 'TODAY', cls: 'p-event' },
+    { key: 0, icon: 'flame', title: '毎日', badge: '優先度 0', cls: 'p-0' },
+    { key: 2, icon: 'week', title: '週1', badge: '優先度 2', cls: 'p-2' },
+    { key: 3, icon: 'mountain', title: '長期', badge: '優先度 3', cls: 'p-3' },
+    { key: 4, icon: 'trophy', title: 'コンテスト（今日以外）', badge: '優先度 4', cls: 'p-4' }
   ];
 
   const isSingleView = state.activeFilter !== 'all';
@@ -241,14 +248,14 @@ function render() {
       catHeader.className = 'category-header';
       const subjStreak = getSubjectStreakInfo(catName).current;
       catHeader.innerHTML = `
-        <button type="button" class="category-name" aria-label="${escapeHtml(catName)}のストリークを見る">
+        <button type="button" class="category-name" aria-label="${escapeHtml(catName)}の記録を見る">
           ${getIcon(iconName, 'md')}
           <span class="category-name-text">${escapeHtml(catName)}</span>
           ${subjStreak > 0 ? `<span class="cat-streak-chip">${getIcon('flame', 'xs')}${subjStreak}</span>` : ''}
           <span class="cat-name-chev" aria-hidden="true">${getIcon('chevronDown', 'xs')}</span>
         </button>
         <button type="button" class="category-right" aria-expanded="${!isCatCollapsed}" aria-label="${escapeHtml(catName)}のタスクを${isCatCollapsed ? '開く' : '閉じる'}">
-          <span class="cat-progress">${isCatAllDone ? `${getIcon('check', 'xs')}<span>完了</span>` : `${doneCatCount} / ${allCatTasks.length}`}</span>
+          <span class="cat-progress">${isCatAllDone ? `${getIcon('check', 'xs')}<span>完了</span>` : `${doneCatCount}/${allCatTasks.length}`}</span>
           <span class="cat-arrow">${getIcon('chevronDown', 'xs')}</span>
         </button>
       `;
@@ -326,7 +333,7 @@ function render() {
           const logBtn = document.createElement('button');
           logBtn.type = 'button';
           logBtn.className = 'log-open-btn';
-          logBtn.textContent = '記録';
+          logBtn.textContent = 'メモする';
           logBtn.onclick = () => openLogModal(task.id);
           card.appendChild(logBtn);
         } else if (task.priority === 3) {
@@ -366,7 +373,7 @@ function render() {
           const logBtn = document.createElement('button');
           logBtn.type = 'button';
           logBtn.className = 'log-open-btn is-orange';
-          logBtn.textContent = done ? '詳細' : '+ 記録';
+          logBtn.textContent = done ? '詳細' : 'メモする';
           logBtn.onclick = () => openLogModal(task.id);
           card.appendChild(logBtn);
         } else {
@@ -376,7 +383,7 @@ function render() {
             + (sec.key === 'event' && !done ? ' event-active' : '');
 
           const eventBadge = sec.key === 'event'
-            ? `<span class="event-tag">${getIcon('bolt', 'sm')} 本日開催日！</span>` : '';
+            ? `<span class="event-tag">${getIcon('bolt', 'sm')} 今日開催</span>` : '';
 
           mainHit.innerHTML = `
             <span class="check-btn" aria-hidden="true">${done ? getIcon('check', 'sm') : ''}</span>
@@ -408,8 +415,8 @@ function render() {
 
   if (renderedCount === 0) {
     const emptyText = hasAnyTaskInSelectedFilter
-      ? '表示中のタスクはすべて完了しています！'
-      : 'この優先度のタスクはありません';
+      ? '全部完了'
+      : 'タスクはありません';
     container.innerHTML = `<div class="empty-msg">${getIcon('trophy', 'xl')}<span>${emptyText}</span></div>`;
   }
 }
