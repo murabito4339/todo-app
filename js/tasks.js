@@ -123,8 +123,8 @@ function onToggleTask(task, isTodayEvent, cardEl) {
     return;
   }
   if (!wasDone && task.priority === 0) {
-    // ストリークは「Dailyを STREAK_REQUIRED_DAILIES 個完了」で点火（js/streak.js）。
-    // 届かない日は「1つで記録をつなぐ」（弱火）を、わざと押しにくい確認画面から選べる
+    // ストリークは「Dailyを全部終えた教科が STREAK_REQUIRED_SUBJECTS 個」で点火（js/streak.js）。
+    // 届かない日は「1教科で記録をつなぐ」（弱火）を、わざと押しにくい確認画面から選べる
     checkStreakAfterDaily(cardEl);
 
     // Dailyを全部終えた日は「パーフェクト」：全画面のお祝い → Gold宝箱

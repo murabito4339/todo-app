@@ -22,7 +22,7 @@
 | `js/` | 機能ごとのスクリプト（下表）。ビルドなしの通常の `<script>` で、関数・変数はグローバルに共有される。 |
 | `goals.md` | ユーザーの目標・タスクリスト本体（`fetch('./goals.md')` で読み込む）。 |
 | `manifest.json` | PWAマニフェスト（`display: "standalone"`, `theme_color: "#ffffff"`。ヘッダーの白とそろえる）。 |
-| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v15`。 |
+| `sw.js` | Service Worker（Network First戦略）。現在のキャッシュ名は `study-quest-v16`。 |
 | `icon-192.png` / `icon-512.png` | PWAインストール要件用のアプリアイコン画像。 |
 
 ### `js/`（`index.html` での読み込み順）
@@ -38,7 +38,7 @@
 | 6b | `scenes.js` | 演出ごとの動き（炎の点火とゆらぎ、マスコットのジャンプ・腕・呼吸、宝箱、盾、バッジの落下、数字ロール、チェックの線描き）。 |
 | 7 | `markdown.js` | `goals.md` の取得・更新チェック・パース（`parseGoalsMd`）。 |
 | 8 | `tasks.js` | 完了判定（`isTaskDoneNow`, `isEventToday`）、状態表示、チェック時の処理（`onToggleTask`）。 |
-| 8b | `streak.js` | ストリークの点火条件（Dailyを `STREAK_REQUIRED_DAILIES` 個）、弱火（1つで記録をつなぐ）の確認画面、炎の色の段階（`getFlameTier` / `getFlameEnergy`）、ヘッダーの炎と点火リング、Daily一覧の「今日の炎」カード。 |
+| 8b | `streak.js` | ストリークの点火条件（Dailyを全部終えた教科が `STREAK_REQUIRED_SUBJECTS` 個）、弱火（1教科で記録をつなぐ）の確認画面、炎の色の段階（`getFlameTier` / `getFlameEnergy`）、ヘッダーの炎と点火リング、Daily一覧の「今日の炎」カード。 |
 | 9 | `render.js` | タスク一覧・ボトムナビ・バナーの描画（`render`）と表示切替。 |
 | 10 | `home.js` | ホーム画面（Contributionsグラフ・継続サポート）。 |
 | 10b | `subject.js` | 教科ストリークページ（`openSubjectPage` / `closeSubjectPage` / `renderSubjectPage`、`getSubjectStreakInfo`）。 |
@@ -118,7 +118,7 @@
 ## 5. 重要度（0〜4）ロジックと日時判定
 | 番号 | 種別 | 完了・リセット判定 | ご褒美・備考 |
 | :---: | :--- | :--- | :--- |
-| `0` | **Daily** | 当日完了で完了。日付が変わると自動リセット。 | **`STREAK_REQUIRED_DAILIES`（3）件完了**で🔥ストリーク+1（1日1回。Dailyが3件未満の日は全部）。時間がない日は「1つで記録をつなぐ」（弱火、7日間で2回まで）。全Daily完了は「パーフェクト」の全画面演出（`perfect`）→ **Gold宝箱 (+50 💎)**。教科のDailyを全部終えると `giveSubjectDailyBonus` で **+10 💎**（`state.subjectDailyRewards[教科] = 日付` で1日1回）。 |
+| `0` | **Daily** | 当日完了で完了。日付が変わると自動リセット。 | **Dailyを全部終えた教科（「数学」などのタブ）が `STREAK_REQUIRED_SUBJECTS`（3）個**で🔥ストリーク+1（1日1回。Dailyのある教科が3つ未満の日は全部）。時間がない日は「1教科で記録をつなぐ」（弱火、7日間で2回まで）。全Daily完了は「パーフェクト」の全画面演出（`perfect`）→ **Gold宝箱 (+50 💎)**。教科のDailyを全部終えると `giveSubjectDailyBonus` で **+10 💎**（`state.subjectDailyRewards[教科] = 日付` で1日1回）。 |
 | `2` | **週1** | `diffDays(lastDoneDate, today) < WEEKLY_CYCLE_DAYS`（7）で完了扱い。7日経過でリセット。旧 `1`（隔日）はパース時に `2` へ読み替える。 | 残り2日から表示。 |
 | `3` | **中長期** | 自動リセットなし（`donePermanent` で完了）。 | 「+1 進捗」ボタンで進捗回数を加算し **Sapphire宝箱 (+15 💎)**。完全達成で **(+60 💎)**。 |
 | `4` | **周期イベント** | 当日のみ完了。翌日リセット。 | `OMC`: `state.omcDate` 一致日で当日昇格。<br>`ABC`: `state.abcDate` 一致日（未設定時は毎週土曜）で当日昇格。<br>当日チェックで **Ruby宝箱 (+40 💎)**。 |
@@ -152,7 +152,7 @@
     }
   }
   ```
-- `activityLog[日付].dailyDone` はストリークが続いた日（Dailyを1件以上完了）、`perfect` はDailyを全部完了した日。
+- `activityLog[日付].dailyDone` はストリークが続いた日（Dailyを全部終えた教科が規定数、または弱火）、`perfect` はDailyを全部完了した日。
 - `activityLog[日付].frozen` はStreak Freezeで守った日（カレンダーとContributionsで水色表示）。
 - `pendingFreezeNotice` は `loadState()` でフリーズを消費したときだけ入り、起動後に「記録を守りました」画面を出したら削除される。
 - `study_quest_md_v1`: アプリ内で編集または `fetch('./goals.md')` で取得したMarkdownテキストのキャッシュ。
@@ -190,8 +190,8 @@
 - `prefers-reduced-motion` がオンなら、ばねは即座に目標値、待機中の揺れは動かさず、粒子は数を減らす（`Motion.reduced()`）。
 
 ### 7-1c. ストリークの炎（点火条件・弱火・色の段階）
-- 点火条件：その日に Daily を `STREAK_REQUIRED_DAILIES`（3）個完了（Dailyがそれより少なければ全部）。進み具合は `render()` で `computeTodayStreakProgress()` が `todayStreakProgress` に入れ、ヘッダーの炎のまわりのリングと、Daily一覧の先頭の「今日の炎」カードに出す。届く前のDaily完了では、ヘッダーの炎へ火の粉を送るだけ（`nudgeHeaderFlame`）。
-- **弱火（1つで記録をつなぐ）はわざと押しにくくする**：Dailyを1つ以上やっていて未点火の日だけ、カードの下に灰色の小さな文字リンクを出す → 確認画面（`weak-modal`）では大きい緑ボタンが「やっぱり あと◯つやる」、つなぐ側は長押し（`WEAK_SAVE_HOLD_MS`）でやっと確定。直近7日で `WEAK_SAVE_LIMIT`（2）回まで。弱火の日は `activityLog[日付].weak = true` で、炎は小さく静か。同じ日に規定数を終えたら `upgradeWeakToStrong()` で強火に戻し、回数も戻る。
+- 点火条件：その日に Daily を全部終えた教科（「数学」などのタブ）が `STREAK_REQUIRED_SUBJECTS`（3）個（Dailyのある教科がそれより少なければ全部）。Dailyが1つもない教科は数えない。進み具合は `render()` で `computeTodayStreakProgress()` が `todayStreakProgress` に入れ、ヘッダーの炎のまわりのリングと、Daily一覧の先頭の「今日の炎」カードに出す。届く前のDaily完了では、ヘッダーの炎へ火の粉を送るだけ（`nudgeHeaderFlame`）。
+- **弱火（1教科で記録をつなぐ）はわざと押しにくくする**：1教科以上終えていて未点火の日だけ、カードの下に灰色の小さな文字リンクを出す → 確認画面（`weak-modal`）では大きい緑ボタンが「やっぱり あと◯教科やる」、つなぐ側は長押し（`WEAK_SAVE_HOLD_MS`）でやっと確定。直近7日で `WEAK_SAVE_LIMIT`（2）回まで。弱火の日は `activityLog[日付].weak = true` で、炎は小さく静か。同じ日に規定数を終えたら `upgradeWeakToStrong()` で強火に戻し、回数も戻る。
 - 炎の色：`FLAME_TIERS`（1日〜オレンジ / 7日〜赤 / 30日〜紫 / 100日〜青 / 365日〜金）。同じ色の中でも `getFlameEnergy(日数)`（対数、0〜1）で、炎の大きさ・揺れの強さ・炎の舌・火の粉の量が育つ。色が変わる日はストリーク画面で「力をためて震え → 新しい色が噴き上がる」演出（`upgradeFlameColor`）と「炎が◯◯になった！」チップを出す。
 - ヘッダーの炎：点火済みの日はノイズで揺れ（弱火は小さく）、未点火の日は不規則な間隔で「トクン」と脈打つ。
 

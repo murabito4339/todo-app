@@ -97,7 +97,7 @@ function rollNumberHtml(from, to) {
 }
 
 function streakMessage(n) {
-  if (n === 1) return '最初の1日を達成！明日もDailyを1つ以上やって記録をのばそう。';
+  if (n === 1) return `最初の1日を達成！明日も${STREAK_REQUIRED_SUBJECTS}教科のDailyを終えて記録をのばそう。`;
   if (n < 7) return `あと${7 - n}日で1週間連続！この調子でいこう。`;
   if (n < 30) return `いい流れ！あと${30 - n}日で30日連続です。`;
   return '素晴らしい継続力！明日も火を絶やさないように。';
@@ -107,7 +107,7 @@ function weakStreakMessage() {
   const { done, required } = todayStreakProgress;
   const remain = Math.max(0, required - done);
   return remain > 0
-    ? `今日は弱火で記録をつなぎました。あと${remain}つ終えれば、今日のうちに強火に戻せます。`
+    ? `今日は弱火で記録をつなぎました。あと${remain}教科終えれば、今日のうちに強火に戻せます。`
     : '今日は弱火で記録をつなぎました。明日はしっかり燃やそう。';
 }
 

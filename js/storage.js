@@ -1,6 +1,6 @@
 /* storage.js : localStorage への保存と読み込み、活動ログ、Streak Freeze の自動消費、バックアップ */
 
-// dailyDone: その日にストリークが続いた（Dailyを規定数完了、または弱火）／ weak: 弱火で続けた日／ perfect: Dailyを全部完了した
+// dailyDone: その日にストリークが続いた（Dailyを全部終えた教科が規定数、または弱火）／ weak: 弱火で続けた日／ perfect: Dailyを全部完了した
 function recordActivity(dateStr, countDelta = 1, notesDelta = 0, markDaily = false, markPerfect = false) {
   if (!dateStr) return;
   if (!state.activityLog || typeof state.activityLog !== 'object') state.activityLog = {};
@@ -15,7 +15,7 @@ function recordActivity(dateStr, countDelta = 1, notesDelta = 0, markDaily = fal
   };
 }
 
-// 弱火（Dailyを1つだけで記録をつないだ日）の印をつける／外す
+// 弱火（1教科だけで記録をつないだ日）の印をつける／外す
 function setActivityWeak(dateStr, weak) {
   recordActivity(dateStr, 0, 0, false);
   if (weak) state.activityLog[dateStr].weak = true;

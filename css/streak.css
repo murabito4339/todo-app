@@ -153,3 +153,17 @@
 
 /* 弱火の日は週カレンダーの丸を薄い色にする */
 .week-day.done.weak .week-dot { background: #FFD9A0; }
+
+/* 終えた教科（今日の炎カード） */
+.sg-subjects { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.sg-subject {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px 2px 5px;
+  border-radius: 999px;
+  background: #FFF1DC;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--duo-orange-ink);
+}

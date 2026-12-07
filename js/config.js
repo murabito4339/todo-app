@@ -49,9 +49,10 @@ let celebrationTimers = [];
 let displayStreakOverride = null;   // ストリーク画面を見せるまでヘッダーの数字を据え置く
 let displayFreezeOverride = null;
 
-// ストリークの点火条件：その日に Daily をこの数だけ完了したら炎がつく（Dailyがこれより少ない日は全部）
-const STREAK_REQUIRED_DAILIES = 3;
-// 「時間がない日は1つで記録をつなぐ」（弱火）は、直近7日間でこの回数まで
+// ストリークの点火条件：その日に Daily を全部終えた教科（「数学」などのタブ）がこの数に届いたら炎がつく
+// （Dailyのある教科がこれより少ない日は、その全部）
+const STREAK_REQUIRED_SUBJECTS = 3;
+// 「時間がない日は1教科で記録をつなぐ」（弱火）は、直近7日間でこの回数まで
 const WEAK_SAVE_LIMIT = 2;
 const WEAK_SAVE_WINDOW_DAYS = 7;
 const WEAK_SAVE_HOLD_MS = 1500;   // 弱火ボタンの長押し時間
@@ -64,7 +65,7 @@ const FLAME_TIERS = [
   { min: 100, key: 'blue', ink: '#0F7BB0',   name: '青い炎',       outer: '#1CB0F6', outerDark: '#1287C2', mid: '#7CE0FF', core: '#FFFFFF', embers: ['#1CB0F6', '#7CE0FF', '#DDF6FF', '#FFFFFF'] },
   { min: 365, key: 'gold', ink: '#A87800',   name: '金の炎',       outer: '#FFC800', outerDark: '#E0A000', mid: '#FFF099', core: '#FFFFFF', embers: ['#FFC800', '#FFF099', '#FFFFFF', '#FF9600'] }
 ];
-let todayStreakProgress = { done: 0, required: STREAK_REQUIRED_DAILIES, total: 0 };
+let todayStreakProgress = { done: 0, required: STREAK_REQUIRED_SUBJECTS, total: 0, doneSubjects: [] };
 
 // ストリークの節目とボーナスGem
 const STREAK_MILESTONES = { 3: 10, 7: 30, 14: 40, 30: 100, 50: 120, 100: 300, 150: 300, 200: 400, 365: 1000 };
