@@ -32,15 +32,15 @@
   <header class="top-bar">
     <div class="stats-row">
       <div class="stats-left">
-        <div class="stat-pill streak" title="Daily連続達成日数">
+        <div class="stat-pill streak" title="連続記録">
           <span id="streak-icon"></span>
           <span id="streak-count">0</span>
         </div>
-        <div class="stat-pill gems" id="gem-stat-pill" title="獲得ジェム">
+        <div class="stat-pill gems" id="gem-stat-pill" title="ジェム">
           <span id="gem-icon"></span>
           <span id="gem-count">0</span>
         </div>
-        <div class="stat-pill freeze hidden" id="freeze-stat-pill" onclick="openSettingsModal()" title="ストリークフリーズ保有数">
+        <div class="stat-pill freeze hidden" id="freeze-stat-pill" onclick="openSettingsModal()" title="休み券">
           <span id="freeze-icon"></span>
           <span id="freeze-count">0</span>
         </div>
@@ -100,14 +100,14 @@
         <div id="chest-container" class="chest-container" onclick="tapChest()"></div>
         <div id="reward-gem-hero" class="reward-gem-hero"></div>
       </div>
-      <h2 id="reward-title" class="reward-title">Daily クリア！</h2>
-      <p id="reward-desc" class="reward-desc">今日の必須タスクをすべて終えました！</p>
+      <h2 id="reward-title" class="reward-title">宝箱</h2>
+      <p id="reward-desc" class="reward-desc"></p>
       <div class="reward-counter-pill">
         <span id="reward-counter-icon"></span>
         <span class="plus-sign">+</span>
         <span id="reward-gems">0</span>
       </div>
-      <button class="duo-btn large-btn green" id="reward-claim-btn" onclick="claimReward()">うけとる！</button>
+      <button class="duo-btn large-btn green" id="reward-claim-btn" onclick="claimReward()">受け取る</button>
     </div>
   </div>
 
@@ -115,15 +115,15 @@
   <div id="celebrate-modal" class="celebrate-screen hidden" role="dialog" aria-live="polite">
     <div class="celebrate-body" id="celebrate-body"></div>
     <div class="celebrate-footer">
-      <button class="duo-btn large-btn orange" id="celebrate-btn" onclick="advanceCelebration()">つづける</button>
+      <button class="duo-btn large-btn orange" id="celebrate-btn" onclick="advanceCelebration()">OK</button>
     </div>
   </div>
 
   <!-- コンテスト予定日設定モーダル -->
   <div id="schedule-modal" class="modal-overlay hidden" onclick="if (event.target === this) closeScheduleModal()">
     <div class="modal-card">
-      <h2 class="modal-heading"><span id="modal-cal-icon"></span> コンテスト開催日設定</h2>
-      <p class="modal-sub">設定した当日になると最優先ミッションとして表示され、参加すると特別宝箱が開きます！</p>
+      <h2 class="modal-heading"><span id="modal-cal-icon"></span> コンテストの日付</h2>
+      <p class="modal-sub">当日はいちばん上に出ます。参加すると宝箱がもらえます。</p>
       <div class="form-group">
         <label>次回 OMC 開催日</label>
         <div class="date-input-row">
@@ -139,8 +139,8 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button class="duo-btn small-btn gray" onclick="closeScheduleModal()">とじる</button>
-        <button class="duo-btn small-btn green" onclick="saveSchedule()">保存する</button>
+        <button class="duo-btn small-btn gray" onclick="closeScheduleModal()">閉じる</button>
+        <button class="duo-btn small-btn green" onclick="saveSchedule()">保存</button>
       </div>
     </div>
   </div>
@@ -181,11 +181,11 @@
       </div>
 
       <div class="settings-section">
-        <div class="settings-title">Gem ショップ</div>
+        <div class="settings-title">ショップ</div>
         <div class="shop-card">
           <div class="shop-item-info">
-            <div class="shop-item-title"><span id="shop-freeze-icon"></span> ストリークフリーズ</div>
-            <div class="shop-item-desc">1日未達でも自動で消費し、連続達成を守ります（保有: <strong id="shop-freeze-owned">0</strong> 個）</div>
+            <div class="shop-item-title"><span id="shop-freeze-icon"></span> 休み券</div>
+            <div class="shop-item-desc">やれなかった日に自動で使われ、連続記録が切れない（持っている数: <strong id="shop-freeze-owned">0</strong>枚）</div>
           </div>
           <button type="button" class="duo-btn small-btn blue btn-with-icon" id="buy-freeze-btn" onclick="buyStreakFreeze()">
             <span id="shop-gem-icon"></span><span>50</span>
@@ -207,7 +207,7 @@
 
       <div class="settings-section">
         <div class="settings-title">データバックアップ</div>
-        <p class="settings-help">端末変更やデータ削除に備えて、進捗とMarkdownをJSON保存・復元できます。</p>
+        <p class="settings-help">機種変更などに備えて、進み具合と目標リストをファイルに保存・復元できます。</p>
         <div class="backup-actions">
           <button type="button" class="duo-btn small-btn blue btn-with-icon" id="export-backup-btn" onclick="exportBackupData()"></button>
           <button type="button" class="duo-btn small-btn gray btn-with-icon" id="import-backup-btn" onclick="document.getElementById('import-backup-input').click()"></button>
@@ -216,13 +216,13 @@
       </div>
 
       <div class="settings-section danger-zone">
-        <div class="settings-title">記録のリセット</div>
-        <p class="settings-help">ストリーク・自己ベスト・Streak Freeze・Gem・活動ログ・教科ごとの記録・各タスクの進捗とメモをすべて消します。予定や切り替え時刻などの設定は残ります。元に戻せません。</p>
-        <button type="button" class="duo-btn small-btn danger" onclick="resetAllProgress()">すべての記録をリセット</button>
+        <div class="settings-title">リセット</div>
+        <p class="settings-help">連続記録・最長・休み券・ジェム・活動ログ・教科ごとの記録・各タスクの進み具合とメモを全部消します。予定や切り替え時刻などの設定は残ります。元に戻せません。</p>
+        <button type="button" class="duo-btn small-btn danger" onclick="resetAllProgress()">全部リセット</button>
       </div>
 
       <div class="modal-actions">
-        <button type="button" class="duo-btn small-btn green" onclick="closeSettingsModal()">とじる</button>
+        <button type="button" class="duo-btn small-btn green" onclick="closeSettingsModal()">閉じる</button>
       </div>
     </div>
   </div>
@@ -243,7 +243,7 @@
       <div class="log-summary-box" id="log-summary-box"></div>
 
       <div class="form-group">
-        <label for="log-delta-input">今回進めた量（0ならメモのみ記録）</label>
+        <label for="log-delta-input">今回進めた量（0ならメモだけ）</label>
         <div class="log-delta-row">
           <input type="number" id="log-delta-input" min="0" step="1" value="1">
           <div class="log-quick-btns">
@@ -255,12 +255,12 @@
       </div>
 
       <div class="form-group">
-        <label for="log-note-input">学習メモ・気づき</label>
+        <label for="log-note-input">メモ</label>
         <textarea id="log-note-input" rows="3" placeholder="例: 第3章の例題を解いた / 新しい方針を思いついた"></textarea>
       </div>
 
       <details class="log-target-details" id="log-target-details">
-        <summary>目標量・単位を設定する（進捗バー表示）</summary>
+        <summary>目標量と単位（進み具合のバーを出す）</summary>
         <div class="log-target-grid">
           <div>
             <label for="log-current-input">累計値</label>
@@ -278,15 +278,15 @@
       </details>
 
       <div class="log-history-section">
-        <div class="settings-title">これまでの記録</div>
+        <div class="settings-title">これまでのメモ</div>
         <div class="log-history-list" id="log-history-list"></div>
       </div>
 
       <div class="log-modal-footer">
         <button type="button" class="duo-btn small-btn orange hidden" id="log-graduate-btn" onclick="toggleGraduateLongTerm()"></button>
         <div class="modal-actions">
-          <button type="button" class="duo-btn small-btn gray" onclick="closeLogModal()">とじる</button>
-          <button type="button" class="duo-btn small-btn green" onclick="saveLogEntry()">記録する</button>
+          <button type="button" class="duo-btn small-btn gray" onclick="closeLogModal()">閉じる</button>
+          <button type="button" class="duo-btn small-btn green" onclick="saveLogEntry()">保存</button>
         </div>
       </div>
     </div>

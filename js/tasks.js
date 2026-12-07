@@ -44,7 +44,7 @@ function getStatusNoteHtml(task) {
   if (task.priority === 3 && record.lastDoneDate && !record.donePermanent) {
     // 中長期：2週間以上記録がないときだけ
     const d = diffDays(record.lastDoneDate, todayStr);
-    if (d >= 14) return `${getIcon('clock', 'sm')} <span>最後の記録から${d}日</span>`;
+    if (d >= 14) return `${getIcon('clock', 'sm')} <span>最後にやってから${d}日</span>`;
   }
   if (task.priority === 4 && !isEventToday(task)) {
     const upper = task.text.toUpperCase();
@@ -109,7 +109,7 @@ function onToggleTask(task, isTodayEvent, cardEl) {
       record.lastEventRewardDate = todayStr;
       state.tasks[task.id] = record;
       saveState();
-      giveReward('コンテスト参戦！', `「${task.text}」を達成！最高の挑戦です！`, 40, 'ruby');
+      giveReward('コンテスト参加！', `「${task.text}」に参加した`, 40, 'ruby');
     }
     return;
   }
@@ -118,7 +118,7 @@ function onToggleTask(task, isTodayEvent, cardEl) {
       record.rewardedPermanent = true;
       state.tasks[task.id] = record;
       saveState();
-      giveReward('中長期目標クリア！', `「${task.text}」をやり遂げました！`, 60, 'sapphire');
+      giveReward('長期目標クリア！', `「${task.text}」を達成`, 60, 'sapphire');
     }
     return;
   }
@@ -152,7 +152,7 @@ function onToggleTask(task, isTodayEvent, cardEl) {
     if (isPerfect) {
       const subjects = [...new Set(dailies.map(t => t.category))];
       queueCelebration({ type: 'perfect', count: dailies.length, subjects });
-      giveReward('Daily パーフェクト！', '今日のDailyタスクを全部やり切りました！', 50, 'gold');
+      giveReward('全部完了！', '今日の毎日タスクを全部やった', 50, 'gold');
     }
   }
 }
@@ -167,7 +167,7 @@ function giveSubjectDailyBonus(category, cardEl) {
   const toast = document.getElementById('subject-toast');
   if (toast) {
     const icon = CATEGORY_ICON_MAP[category] || 'folder';
-    toast.innerHTML = `${getIcon(icon, 'md')}<span class="subject-toast-text"><b>${escapeHtml(category)}</b> のDailyコンプリート！</span>`
+    toast.innerHTML = `${getIcon(icon, 'md')}<span class="subject-toast-text"><b>${escapeHtml(category)}</b> 今日の分 完了</span>`
       + `<span class="subject-toast-gem">${getIcon('gem', 'sm')}+${amount}</span>`;
     toast.classList.remove('show');
     void toast.offsetWidth;
@@ -198,7 +198,7 @@ function showUndoSnackbar(task, prevRecord) {
   if (!el) return;
   undoContext = { taskId: task.id, prevRecord, date: getTodayStr() };
   el.innerHTML = `
-    <span class="snackbar-text">${getIcon('checkCircle', 'sm')}<span>完了にしました：${escapeHtml(task.text)}</span></span>
+    <span class="snackbar-text">${getIcon('checkCircle', 'sm')}<span>完了：${escapeHtml(task.text)}</span></span>
     <button type="button" class="snackbar-action" onclick="undoLastToggle()">元に戻す</button>
   `;
   el.classList.add('show');

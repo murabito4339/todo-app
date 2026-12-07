@@ -119,7 +119,7 @@ function upgradeWeakToStrong() {
   const tier = getFlameTier(state.streak);
   const toast = document.getElementById('subject-toast');
   if (toast) {
-    toast.innerHTML = `${getFlameIcon(tier, 'md')}<span class="subject-toast-text"><b>強火になった！</b> 今日の炎がしっかり燃えています</span>`;
+    toast.innerHTML = `${getFlameIcon(tier, 'md')}<span class="subject-toast-text"><b>強火</b> 今日の${todayStreakProgress.required}教科 完了</span>`;
     toast.classList.remove('show');
     void toast.offsetWidth;
     toast.classList.add('show');
@@ -173,8 +173,8 @@ function renderHeaderFlame(shownStreak, force = false) {
   const pill = el.closest('.stat-pill');
   if (pill) {
     pill.title = lit
-      ? (weak ? `弱火で継続中（あと${Math.max(0, required - done)}教科で強火）` : '今日の炎は点火済み')
-      : `あと${Math.max(0, required - done)}教科で今日の炎が点火`;
+      ? (weak ? `弱火（あと${Math.max(0, required - done)}教科で強火）` : '今日は強火')
+      : `今日はあと${Math.max(0, required - done)}教科`;
   }
 
   const flameEl = el.querySelector('.streak-flame');
@@ -230,14 +230,14 @@ function renderStreakGoalCard() {
 
   let title, sub;
   if (lit && !weak) {
-    title = `今日の炎は点火済み`;
+    title = '今日は強火';
     sub = `${state.streak}日連続・${tier.name}`;
   } else if (lit && weak) {
-    title = '弱火で記録をつないでいます';
-    sub = `あと${remain}教科で強火に戻せます`;
+    title = '今日は弱火';
+    sub = `あと${remain}教科で強火`;
   } else {
-    title = `あと${remain}教科で今日の炎が点火`;
-    sub = done === 0 ? '教科のDailyを全部終えると1つ進む' : (state.streak > 0 ? `点火すると ${days}日連続` : '最初の1日をはじめよう');
+    title = `今日はあと${remain}教科`;
+    sub = done === 0 ? '教科ごとに毎日タスクを全部やると1つ進む' : (state.streak > 0 ? `やれば${days}日連続` : 'やれば1日目');
   }
   // 終えた教科を小さく並べる
   const doneList = (todayStreakProgress.doneSubjects || []).map((name) =>
@@ -248,8 +248,8 @@ function renderStreakGoalCard() {
   let weakLink = '';
   if (!lit && done >= 1 && remain > 0 && state.streak > 0) {
     weakLink = left > 0
-      ? `<button type="button" class="sg-weak-link" onclick="openWeakModal()">時間がない日は… 1教科で記録をつなぐ</button>`
-      : `<span class="sg-weak-link disabled">1教科で記録をつなぐのは、7日間で${WEAK_SAVE_LIMIT}回まで（使い切りました）</span>`;
+      ? `<button type="button" class="sg-weak-link" onclick="openWeakModal()">時間がない日は… 1教科でつなぐ</button>`
+      : `<span class="sg-weak-link disabled">1教科でつなぐのは7日で${WEAK_SAVE_LIMIT}回まで（使い切った）</span>`;
   }
 
   return `
@@ -284,20 +284,20 @@ function openWeakModal() {
       </div>
       <div class="weak-flame-box dim">
         <div class="weak-flame small">${getFlameIcon(tier, 'xl')}</div>
-        <span>今やめる → 弱火</span>
+        <span>ここでやめる → 弱火</span>
       </div>
     </div>
-    <h2 class="modal-heading weak-heading">今日は1教科だけで記録をつなぐ？</h2>
-    <p class="modal-sub">あと<b>${remain}教科</b>のDailyを終えれば、いつもどおり強火で点火できます。どうしても時間がない日だけ使ってください。</p>
+    <h2 class="modal-heading weak-heading">今日は1教科でつなぐ？</h2>
+    <p class="modal-sub">あと<b>${remain}教科</b>やれば強火。どうしても時間がない日だけ。</p>
     <ul class="weak-terms">
-      <li>今日の炎は小さな<b>弱火</b>になります</li>
-      <li>使えるのは7日間で${WEAK_SAVE_LIMIT}回まで（いま残り<b>${left}回</b>）</li>
-      <li>今日のうちにあと${remain}教科終えれば、強火に戻ります</li>
+      <li>炎が小さな<b>弱火</b>になる</li>
+      <li>7日で${WEAK_SAVE_LIMIT}回まで（残り<b>${left}回</b>）</li>
+      <li>今日中にあと${remain}教科やれば強火に戻る</li>
     </ul>
-    <button type="button" class="duo-btn large-btn green" onclick="closeWeakModal()">やっぱり あと${remain}教科やる</button>
+    <button type="button" class="duo-btn large-btn green" onclick="closeWeakModal()">あと${remain}教科やる</button>
     <button type="button" class="weak-hold-btn" id="weak-hold-btn">
       <span class="weak-hold-fill" id="weak-hold-fill"></span>
-      <span class="weak-hold-label" id="weak-hold-label">長押しで 1教科で記録をつなぐ</span>
+      <span class="weak-hold-label" id="weak-hold-label">長押しで1教科にする</span>
     </button>`;
   bindWeakHold(document.getElementById('weak-hold-btn'));
   openModalEl('weak-modal');
@@ -350,7 +350,6 @@ function beginWeakHold() {
   const tick = () => {
     const p = Math.min(1, (performance.now() - startAt) / total);
     fill.style.transform = `scaleX(${p.toFixed(3)})`;
-    if (p > 0.45) label.textContent = '本当に弱火でいい…？';
     if (p >= 1) { weakHold = null; confirmWeakSave(); return; }
     weakHold.raf = requestAnimationFrame(tick);
   };
@@ -364,7 +363,7 @@ function cancelWeakHold() {
   const fill = document.getElementById('weak-hold-fill');
   const label = document.getElementById('weak-hold-label');
   if (fill) fill.style.transform = 'scaleX(0)';
-  if (label) label.textContent = '長押しで 1教科で記録をつなぐ';
+  if (label) label.textContent = '長押しで1教科にする';
 }
 
 function confirmWeakSave() {

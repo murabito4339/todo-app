@@ -4,7 +4,7 @@
    データは state.doneLog（{ 日付: { タスクID: 回数 } }）。タスクIDは「教科::タスク名」なので、先頭の教科名で集計する。 */
 
 const SUBJECT_HEATMAP_WEEKS = 53;
-const PRIORITY_LABELS = { 0: 'Daily', 2: '週1', 3: '中長期', 4: 'イベント' };
+const PRIORITY_LABELS = { 0: '毎日', 2: '週1', 3: '長期', 4: 'コンテスト' };
 let selectedSubjectDate = '';
 
 function subjectOfTaskId(id) {
@@ -151,7 +151,7 @@ function renderSubjectPage(subject, tasks) {
       <div class="subj-task-row${done ? ' is-done' : ''}">
         <div class="subj-task-main">
           <div class="subj-task-name">${escapeHtml(t.text)}</div>
-          <div class="subj-task-meta">${PRIORITY_LABELS[t.priority]}・最終 ${st.lastDate ? fmtMD(st.lastDate) : '未記録'}</div>
+          <div class="subj-task-meta">${PRIORITY_LABELS[t.priority]}・最終 ${st.lastDate ? fmtMD(st.lastDate) : 'まだ'}</div>
         </div>
         <div class="subj-task-stats">
           <span class="subj-task-streak${st.current > 0 ? ' on' : ''}">${getIcon(st.current > 0 ? 'flame' : 'flameOff', 'xs')}${st.current}</span>
@@ -182,11 +182,11 @@ function renderSubjectPage(subject, tasks) {
     <section class="home-card subj-card">
       <div class="subj-stats">
         <div class="subj-stat main${info.current > 0 ? ' on' : ''}">
-          <div class="subj-stat-lbl">${getIcon(info.current > 0 ? 'flame' : 'flameOff', 'sm')}現在のストリーク</div>
+          <div class="subj-stat-lbl">${getIcon(info.current > 0 ? 'flame' : 'flameOff', 'sm')}連続中</div>
           <div class="subj-stat-val">${info.current}<small>日</small></div>
         </div>
         <div class="subj-stat">
-          <div class="subj-stat-lbl">${getIcon('crown', 'sm')}最長ストリーク</div>
+          <div class="subj-stat-lbl">${getIcon('crown', 'sm')}最長</div>
           <div class="subj-stat-val">${info.longest}<small>日</small></div>
           <div class="subj-stat-sub">${info.longest > 0 ? `${fmtMD(info.longestStart)}〜${fmtMD(info.longestEnd)}` : '-'}</div>
         </div>
@@ -230,7 +230,7 @@ function renderSubjectPage(subject, tasks) {
       <div class="home-card-header">
         <div class="home-card-title">${getIcon('layers', 'md')}<span>優先度別の回数</span></div>
       </div>
-      ${priorityRows || `<div class="home-card-sub">まだ記録がありません。</div>`}
+      ${priorityRows || `<div class="home-card-sub">まだありません</div>`}
     </section>
 
     <section class="home-card subj-card">
@@ -238,14 +238,14 @@ function renderSubjectPage(subject, tasks) {
         <div class="home-card-title">${getIcon('target', 'md')}<span>タスク別</span></div>
         <span class="home-card-sub">${getIcon('flame', 'xs')}連続日数・累計</span>
       </div>
-      <div class="subj-task-list">${taskRows || `<div class="home-card-sub">この教科のタスクはありません。</div>`}</div>
+      <div class="subj-task-list">${taskRows || `<div class="home-card-sub">この教科のタスクはありません</div>`}</div>
     </section>
 
     <section class="home-card subj-card">
       <div class="home-card-header">
-        <div class="home-card-title">${getIcon('notebook', 'md')}<span>最近の記録</span></div>
+        <div class="home-card-title">${getIcon('notebook', 'md')}<span>最近やったこと</span></div>
       </div>
-      ${recent || `<div class="home-card-sub">タスクを完了・記録すると、ここに並びます。</div>`}
+      ${recent || `<div class="home-card-sub">まだありません。タスクを完了するとここに出ます</div>`}
     </section>
   `;
 

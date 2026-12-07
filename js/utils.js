@@ -50,3 +50,10 @@ function escapeHtml(str) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[m]));
 }
+
+// 画面に出す日付：12/7（月）
+function fmtDateJa(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const w = ['日', '月', '火', '水', '木', '金', '土'][new Date(y, m - 1, d).getDay()];
+  return `${m}/${d}（${w}）`;
+}

@@ -11,7 +11,7 @@ function openLogModal(taskId) {
 
   const record = state.tasks[task.id] || {};
   const pill = document.getElementById('log-priority-pill');
-  pill.textContent = task.priority === 2 ? '週1リズム' : '中長期目標';
+  pill.textContent = task.priority === 2 ? '週1' : '長期';
   pill.className = 'log-priority-pill' + (task.priority === 2 ? ' is-cycle' : '');
   document.getElementById('log-cat-label').textContent = task.category;
   document.getElementById('log-task-title').textContent = task.text;
@@ -21,7 +21,7 @@ function openLogModal(taskId) {
   const target = Number(record.target) || 0;
   const unit = record.unit || '';
   const lastDate = record.lastDoneDate || 'なし';
-  const summaryParts = [`累計回数: ${steps}回`, `最終記録: ${lastDate}`];
+  const summaryParts = [`累計 ${steps}回`, `最後 ${lastDate}`];
   if (target > 0) summaryParts.push(`現在: ${curVal} / ${target}${unit ? ' ' + unit : ''}`);
   document.getElementById('log-summary-box').textContent = summaryParts.join(' ／ ');
 
@@ -35,14 +35,14 @@ function openLogModal(taskId) {
   const historyEl = document.getElementById('log-history-list');
   const logs = Array.isArray(record.logs) ? [...record.logs].reverse().slice(0, 8) : [];
   if (logs.length === 0) {
-    historyEl.innerHTML = `<div class="home-card-sub">まだ詳細な記録はありません。最初の一歩を残しましょう！</div>`;
+    historyEl.innerHTML = `<div class="home-card-sub">まだメモはありません</div>`;
   } else {
     historyEl.innerHTML = logs.map((l) => {
       const dText = l.delta > 0 ? `+${l.delta}${unit ? ' ' + unit : ''}` : 'メモのみ';
       return `
         <div class="log-history-item">
           <div class="log-history-head"><span>${escapeHtml(l.date || '')}</span><span>${escapeHtml(dText)}</span></div>
-          <div class="log-history-note">${escapeHtml(l.note || '（記録）')}</div>
+          <div class="log-history-note">${escapeHtml(l.note || '（メモなし）')}</div>
         </div>
       `;
     }).join('');
@@ -51,7 +51,7 @@ function openLogModal(taskId) {
   const gradBtn = document.getElementById('log-graduate-btn');
   if (task.priority === 3) {
     gradBtn.classList.remove('hidden');
-    gradBtn.textContent = isTaskDoneNow(task) ? '進行中に戻す' : '完全達成にする';
+    gradBtn.textContent = isTaskDoneNow(task) ? '進行中に戻す' : '達成にする';
   } else {
     gradBtn.classList.add('hidden');
   }
@@ -112,8 +112,8 @@ function saveLogEntry() {
 
   if (shouldReward) {
     const gems = task.priority === 2 ? 20 : 15;
-    const title = task.priority === 2 ? '今週の分を記録！' : '中長期目標が進捗！';
-    giveReward(title, `「${task.text}」を記録しました（累計 ${record.steps} 回）！`, gems, 'sapphire');
+    const title = task.priority === 2 ? '今週の分 完了！' : '長期目標が進んだ！';
+    giveReward(title, `「${task.text}」 累計${record.steps}回`, gems, 'sapphire');
   } else {
     playSound('check');
     spawnBurst(window.innerWidth / 2, window.innerHeight * 0.45, 16, false);
@@ -143,7 +143,7 @@ function toggleGraduateLongTerm() {
     record.rewardedPermanent = true;
     state.tasks[task.id] = record;
     saveState();
-    giveReward('中長期目標クリア！', `「${task.text}」をやり遂げました！`, 60, 'sapphire');
+    giveReward('長期目標クリア！', `「${task.text}」を達成`, 60, 'sapphire');
   } else if (!wasDone) {
     playSound('check');
   }
