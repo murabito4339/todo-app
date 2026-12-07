@@ -242,7 +242,7 @@
       <h2 class="modal-heading" id="log-task-title"></h2>
       <div class="log-summary-box" id="log-summary-box"></div>
 
-      <div class="form-group">
+      <div class="form-group" id="log-delta-group">
         <label for="log-delta-input">今回進めた量（0ならメモだけ）</label>
         <div class="log-delta-row">
           <input type="number" id="log-delta-input" min="0" step="1" value="1">
@@ -286,7 +286,7 @@
         <button type="button" class="duo-btn small-btn orange hidden" id="log-graduate-btn" onclick="toggleGraduateLongTerm()"></button>
         <div class="modal-actions">
           <button type="button" class="duo-btn small-btn gray" onclick="closeLogModal()">閉じる</button>
-          <button type="button" class="duo-btn small-btn green" onclick="saveLogEntry()">保存</button>
+          <button type="button" class="duo-btn small-btn green" id="log-save-btn" onclick="saveLogEntry()">保存</button>
         </div>
       </div>
     </div>

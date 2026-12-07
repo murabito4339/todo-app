@@ -330,11 +330,13 @@ function render() {
           };
           card.appendChild(mainHit);
 
+          // 右のボタンは1タップで記録。カード本体をタップすると記録画面（量・メモ・目標）
           const logBtn = document.createElement('button');
           logBtn.type = 'button';
           logBtn.className = 'log-open-btn';
-          logBtn.textContent = 'メモする';
-          logBtn.onclick = () => openLogModal(task.id);
+          logBtn.textContent = getQuickLogLabel(task);
+          logBtn.setAttribute('aria-label', `${task.text}をやったことにする`);
+          logBtn.onclick = () => quickLog(task.id, card);
           card.appendChild(logBtn);
         } else if (task.priority === 3) {
           const latestLog = Array.isArray(record.logs) && record.logs.length > 0 ? record.logs[record.logs.length - 1] : null;
@@ -373,8 +375,9 @@ function render() {
           const logBtn = document.createElement('button');
           logBtn.type = 'button';
           logBtn.className = 'log-open-btn is-orange';
-          logBtn.textContent = done ? '詳細' : 'メモする';
-          logBtn.onclick = () => openLogModal(task.id);
+          logBtn.textContent = done ? '詳細' : getQuickLogLabel(task);
+          if (!done) logBtn.setAttribute('aria-label', `${task.text}を${getQuickLogLabel(task)}記録する`);
+          logBtn.onclick = done ? () => openLogModal(task.id) : () => quickLog(task.id, card);
           card.appendChild(logBtn);
         } else {
           card.className = 'task-card'

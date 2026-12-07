@@ -193,11 +193,13 @@ function renderHomeView(tasks) {
           <div class="pickup-title">${escapeHtml(task.text)}</div>
         </div>
       `;
+      // 行をタップすると記録画面、ボタンは1タップで記録
+      row.querySelector('.pickup-info').onclick = () => openLogModal(task.id);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'duo-btn small-btn blue';
-      btn.textContent = 'メモする';
-      btn.onclick = () => openLogModal(task.id);
+      btn.textContent = getQuickLogLabel(task);
+      btn.onclick = () => quickLog(task.id, row);
       row.appendChild(btn);
       pickupEl.appendChild(row);
     });
@@ -221,7 +223,7 @@ function renderHomeView(tasks) {
   });
   const topMemos = allMemos.slice(0, 5);
   if (topMemos.length === 0) {
-    memoFeedEl.innerHTML = `<div class="home-card-sub">メモはまだありません。週1・長期タスクの「メモする」から書けます</div>`;
+    memoFeedEl.innerHTML = `<div class="home-card-sub">メモはまだありません。週1・長期タスクを記録したあと「メモ」から書けます</div>`;
   } else {
     topMemos.forEach(({ task, log }) => {
       const rec = state.tasks[task.id] || {};
