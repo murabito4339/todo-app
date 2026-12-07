@@ -232,63 +232,48 @@
     <div class="modal-card weak-card" id="weak-card" role="dialog" aria-modal="true"></div>
   </div>
 
-  <!-- 週1・中長期 学習ログモーダル -->
+  <!-- 週1・長期の記録シート（中身は js/log-modal.js の openLogModal） -->
   <div id="log-modal" class="modal-overlay hidden" onclick="if (event.target === this) closeLogModal()">
-    <div class="modal-card">
+    <div class="modal-card log-sheet" role="dialog" aria-modal="true" aria-labelledby="log-task-title">
       <div class="log-modal-top">
         <span class="log-priority-pill" id="log-priority-pill"></span>
         <span class="log-cat-label" id="log-cat-label"></span>
+        <button type="button" class="log-close" onclick="closeLogModal()" aria-label="閉じる" id="log-close-btn"></button>
       </div>
-      <h2 class="modal-heading" id="log-task-title"></h2>
-      <div class="log-summary-box" id="log-summary-box"></div>
+      <h2 class="modal-heading log-title" id="log-task-title"></h2>
 
-      <div class="form-group" id="log-delta-group">
-        <label for="log-delta-input">今回進めた量（0ならメモだけ）</label>
-        <div class="log-delta-row">
-          <input type="number" id="log-delta-input" min="0" step="1" value="1">
-          <div class="log-quick-btns">
-            <button type="button" class="duo-btn small-btn gray" onclick="addLogDelta(1)">+1</button>
-            <button type="button" class="duo-btn small-btn gray" onclick="addLogDelta(5)">+5</button>
-            <button type="button" class="duo-btn small-btn gray" onclick="addLogDelta(10)">+10</button>
-          </div>
+      <div class="log-goal hidden" id="log-goal">
+        <div class="lt-progress-track"><div class="lt-progress-fill" id="log-goal-fill"></div></div>
+        <span class="log-goal-label" id="log-goal-label"></span>
+      </div>
+
+      <div class="log-input hidden" id="log-input-row">
+        <label class="log-input-label" id="log-input-label" for="log-amount-input"></label>
+        <div class="log-stepper">
+          <button type="button" class="stepper-btn" onclick="stepLogAmount(-1)" aria-label="1減らす">−</button>
+          <input type="number" id="log-amount-input" inputmode="numeric" min="0" step="1">
+          <button type="button" class="stepper-btn" onclick="stepLogAmount(1)" aria-label="1増やす">+</button>
+          <span class="log-unit" id="log-unit-label"></span>
         </div>
+        <div class="log-input-hint" id="log-input-hint"></div>
       </div>
 
-      <div class="form-group">
-        <label for="log-note-input">メモ</label>
-        <textarea id="log-note-input" rows="3" placeholder="例: 第3章の例題を解いた / 新しい方針を思いついた"></textarea>
+      <div class="log-goal-setup hidden" id="log-goal-setup">
+        <span>全体の目標</span>
+        <input type="number" id="log-goal-amount" inputmode="numeric" min="1" step="1" placeholder="300" oninput="renderLogInputs()" aria-label="目標の量">
+        <input type="text" id="log-goal-unit" maxlength="8" placeholder="ページ" oninput="renderLogInputs()" aria-label="単位">
       </div>
 
-      <details class="log-target-details" id="log-target-details">
-        <summary>目標量と単位（進み具合のバーを出す）</summary>
-        <div class="log-target-grid">
-          <div>
-            <label for="log-current-input">累計値</label>
-            <input type="number" id="log-current-input" min="0" step="1" placeholder="0">
-          </div>
-          <div>
-            <label for="log-target-input">目標量</label>
-            <input type="number" id="log-target-input" min="0" step="1" placeholder="例: 300">
-          </div>
-          <div>
-            <label for="log-unit-input">単位</label>
-            <input type="text" id="log-unit-input" maxlength="10" placeholder="例: p / 章">
-          </div>
-        </div>
-      </details>
+      <input type="text" id="log-note-input" class="log-note-input" maxlength="80" placeholder="ひとこと（なくてOK）" enterkeyhint="done" aria-label="ひとことメモ">
 
-      <div class="log-history-section">
-        <div class="settings-title">これまでのメモ</div>
-        <div class="log-history-list" id="log-history-list"></div>
-      </div>
+      <button type="button" class="duo-btn large-btn green log-save" id="log-save-btn" onclick="saveLogEntry()">記録する</button>
 
-      <div class="log-modal-footer">
-        <button type="button" class="duo-btn small-btn orange hidden" id="log-graduate-btn" onclick="toggleGraduateLongTerm()"></button>
-        <div class="modal-actions">
-          <button type="button" class="duo-btn small-btn gray" onclick="closeLogModal()">閉じる</button>
-          <button type="button" class="duo-btn small-btn green" id="log-save-btn" onclick="saveLogEntry()">保存</button>
-        </div>
+      <div class="log-links">
+        <button type="button" class="log-link" id="log-goal-link" onclick="toggleGoalSetup()"></button>
+        <button type="button" class="log-link" id="log-history-link" onclick="toggleLogHistory()">これまで</button>
+        <button type="button" class="log-link hidden" id="log-graduate-btn" onclick="toggleGraduateLongTerm()"></button>
       </div>
+      <div class="log-history-list hidden" id="log-history-list"></div>
     </div>
   </div>
 
